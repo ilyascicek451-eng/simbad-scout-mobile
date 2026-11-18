@@ -3,13 +3,13 @@
     "name": "SİMBAD SCOUT",
     "slug": "simbad-scout",
     "scheme": "simbadscout",
-    "version": "0.4.0",
+    "version": "0.8.0",
     "orientation": "portrait",
-    "userInterfaceStyle": "dark",
-    "backgroundColor": "#131B2A",
+    "userInterfaceStyle": "automatic",
+    "backgroundColor": "#0A1633",
     "android": {
       "package": "com.simbadscout",
-      "versionCode": 3,
+      "versionCode": 315,
       "allowBackup": false,
       "blockedPermissions": [
         "android.permission.RECORD_AUDIO",
@@ -17,11 +17,19 @@
       ],
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#131B2A"
+        "backgroundColor": "#0A1633"
       }
     },
     "plugins": [
       "expo-secure-store",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Ürün Bul, seçtiğiniz fotoğraftaki ürünü bulmak için galerinize erişir. Fotoğraf saklanmaz.",
+          "cameraPermission": "Ürün Bul, çektiğiniz fotoğraftaki ürünü bulmak için kamerayı kullanır. Fotoğraf saklanmaz.",
+          "microphonePermission": false
+        }
+      ],
       "./plugins/withReleaseSigning"
     ],
     "icon": "./assets/icon.png"

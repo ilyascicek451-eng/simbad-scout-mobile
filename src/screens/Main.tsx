@@ -1,7 +1,10 @@
+import { Linked } from "../components/Linked";
+import {Linking} from "react-native";
+import {AUTH_WEB_URL,googleSignIn} from "../google";
 import React, { useState } from "react";
 import { View } from "react-native";
 import { api, seg } from "../api";
-import { fill, label, type Dict, type Locale } from "../i18n";
+import { fill, label, LANGUAGE_NAMES, LOCALES, type Dict, type Locale } from "../i18n";
 import type { Job, Me, Opportunities, Opportunity, Org, Score, Source } from "../types";
 import { Alert, Badge, Button, Card, Field, H1, Loading, P, s, toneFor } from "../ui";
 import { useApi } from "../useApi";
@@ -48,14 +51,35 @@ function GettingStarted({ t, nav, steps }: { t: Dict; nav: Nav; steps: Step[] })
         <View key={x.key} accessible accessibilityLabel={`${i + 1}. ${x.title}${x.done ? ` — ${t.gs_done}` : ""}`}
           style={{ gap: 4, paddingVertical: 4 }}>
           <P>{x.done ? "✓" : `${i + 1}.`} {x.title}</P>
-          {!x.done ? <P small muted>{x.hint}</P> : null}
+          {!x.done ? <P small muted><Linked text={x.hint} nav={nav} /></P> : null}
           {!x.done && x === next && x.to ? <Button title={x.title} onPress={() => nav(x.to!)} /> : null}
         </View>))}
     </Card>
   );
 }
 
+const DETAILS: Record<Locale, [string, string]> = {
+  tr: ["Ayrıntıları göster", "Ayrıntıları gizle"], en: ["Show details", "Hide details"], de: ["Details anzeigen", "Details ausblenden"],
+  es: ["Mostrar detalles", "Ocultar detalles"], fr: ["Afficher les détails", "Masquer les détails"],
+  pt: ["Mostrar detalhes", "Ocultar detalhes"], it: ["Mostra dettagli", "Nascondi dettagli"],
+};
+
 export function HomeScreen({ t, locale, org, nav }: Props) {
+  const [showDetails, setShowDetails] = useState(false);
+  const [search, setSearch] = useState("");
+  const [searchCountry, setSearchCountry] = useState("TR");
+  const [searching, setSearching] = useState(false);
+  const [searchError, setSearchError] = useState<string | null>(null);
+  async function findProduct() {
+    const country = toCountryCode(searchCountry);
+    if (!country) { setSearchError(t.jx_region); return; }
+    if (searching || search.trim().length < 3 || search.trim().length > 80) return;
+    setSearching(true); setSearchError(null);
+    try {
+      const response = await api<Job>(`/v1/orgs/${seg(org.id)}/research-jobs`, {method: "POST", body: {query: search.trim(), target_country: country}});
+      nav("search", {query: search.trim(), country, ...(response.ok ? {job: response.data.id, queue: response.data.queue_status ?? "unknown"} : {researchError: String(response.status)})});
+    } finally { setSearching(false); }
+  }
   const base = `/v1/orgs/${seg(org.id)}`;
   const opps = useApi<Opportunities>(`${base}/opportunities?limit=50`);
   const jobs = useApi<Job[]>(`${base}/research-jobs?limit=1`);
@@ -70,31 +94,43 @@ export function HomeScreen({ t, locale, org, nav }: Props) {
   const last = jobs.result.ok ? jobs.result.data[0] : undefined;
   return (
     <View style={{ gap: 12 }}>
-      <H1>{t.home}</H1>
-      {products.result?.ok && reports.result?.ok && jobs.result.ok && sources.result.ok ? (
-        <GettingStarted t={t} nav={nav} steps={[
-          { key: "source", done: connected.length > 0, title: t.gs_source, hint: t.gs_source_hint },
-          { key: "product", done: products.result.data.length > 0, title: t.gs_product, hint: t.gs_product_hint, to: "assistant" },
-          { key: "research", done: Boolean(last), title: t.gs_research, hint: t.gs_research_hint, to: "market" },
-          { key: "report", done: reports.result.data.length > 0, title: t.gs_report, hint: t.gs_report_hint, to: "reports" },
-        ]} />) : null}
-      <Card title={t.alerts}>
-        {!opps.result.ok || !jobs.result.ok || !sources.result.ok ? <Alert text={t.apiDown} /> : null}
-        {sources.result.ok && connected.length === 0 ? <Alert text={t.noSources} /> : null}
-        {opps.result.ok && opps.result.data.data_status === "user_supplied_only" ? <Alert text={t.userOnly} /> : null}
-        {items.length === 0 ? <P muted>{t.noScores}</P> : null}
+      <Card title={locale === "tr" ? "Satacak bir ürün bulalım" : "Let's find a product to sell"}>
+        <P>{locale === "tr" ? "Ürün bilmenize gerek yok. 3 soruya dokunarak cevap verin; uygun ürünleri getirip her birinde ne kazanacağınızı ve neden iyi ya da kötü olduğunu anlatalım." : "No product idea needed. Answer 3 questions by tapping; we bring suitable products and explain what you would earn."}</P>
+        <Button title={locale === "tr" ? "Ürün bul · 1 dakika ›" : "Find products · 1 minute ›"} onPress={() => nav("discover")} />
+        <P small muted>{locale === "tr" ? "Aklınızda bir ürün varsa adını yazın:" : "Already have a product in mind? Type it:"}</P>
+        <Field label={locale === "tr" ? "Ürün ara · ör. yüzük, uyku maskesi" : "Search products · e.g. ring, sleep mask"} value={search} onChange={setSearch} />
+        <Field label={t.country} value={searchCountry} onChange={setSearchCountry} />
+        {searchError ? <Alert text={searchError} /> : null}
+        <Button title={searching ? (locale === "tr" ? "Başlatılıyor…" : "Starting…") : (locale === "tr" ? "Ürün araştır" : "Research product")} onPress={findProduct} disabled={searching || search.trim().length < 3 || search.trim().length > 80} />
       </Card>
-      <Card title={t.todayNew}><P>{items.filter(i => i.score!.as_of.slice(0, 10) === today).length}</P></Card>
-      <Card title={t.lastResearch}>
-        {last ? <><P>{(last.finished_at ?? last.created_at).replace("T", " ").slice(0, 16)} UTC</P>
-          <Badge tone={toneFor(last.status)} text={label(locale, last.status)} /></> : <P muted>{t.never}</P>}
-      </Card>
-      <Card title={t.top3}>{items.length ? null : <P muted>{t.none}</P>}</Card>
-      {items.slice(0, 3).map(i => <OpportunityCard key={i.product_id} item={i} t={t} locale={locale} nav={nav} />)}
-      <Card title={`${t.sources} (${connected.length}/${srcs.length})`}>
-        {srcs.map(x => <View key={x.id} style={{ gap: 2 }}><P>{x.display_name}</P>
-          <Badge tone={x.status === "not_connected" ? "bad" : "warn"} text={label(locale, x.status)} /></View>)}
-      </Card>
+      {!opps.result.ok || !jobs.result.ok || !sources.result.ok ? <Alert text={t.apiDown} /> : null}
+      {items[0] ? <OpportunityCard item={items[0]} t={t} locale={locale} nav={nav} /> : null}
+      <Button variant="secondary" title={DETAILS[locale][showDetails ? 1 : 0]} onPress={() => setShowDetails(v => !v)} />
+      {showDetails ? <View style={{ gap: 12 }}>
+        {products.result?.ok && reports.result?.ok && jobs.result.ok && sources.result.ok ? (
+          <GettingStarted t={t} nav={nav} steps={[
+            { key: "source", done: connected.length > 0, title: t.gs_source, hint: t.gs_source_hint },
+            { key: "product", done: products.result.data.length > 0, title: t.gs_product, hint: t.gs_product_hint, to: "assistant" },
+            { key: "research", done: Boolean(last), title: t.gs_research, hint: t.gs_research_hint, to: "market" },
+            { key: "report", done: reports.result.data.length > 0, title: t.gs_report, hint: t.gs_report_hint, to: "reports" },
+          ]} />) : null}
+        <Card title={t.alerts}>
+          {sources.result.ok && connected.length === 0 ? <Alert text={t.noSources} /> : null}
+          {opps.result.ok && opps.result.data.data_status === "user_supplied_only" ? <Alert text={t.userOnly} /> : null}
+          {items.length === 0 ? <P muted>{t.noScores}</P> : null}
+        </Card>
+        <Card title={t.todayNew}><P>{items.filter(i => i.score!.as_of.slice(0, 10) === today).length}</P></Card>
+        <Card title={t.lastResearch}>
+          {last ? <><P>{(last.finished_at ?? last.created_at).replace("T", " ").slice(0, 16)} UTC</P>
+            <Badge tone={toneFor(last.status)} text={label(locale, last.status)} /></> : <P muted>{t.never}</P>}
+        </Card>
+        <Card title={t.top3}>{items.length ? null : <P muted>{t.none}</P>}</Card>
+        {items.slice(1, 3).map(i => <OpportunityCard key={i.product_id} item={i} t={t} locale={locale} nav={nav} />)}
+        <Card title={`${t.sources} (${connected.length}/${srcs.length})`}>
+          {srcs.map(x => <View key={x.id} style={{ gap: 2 }}><P>{x.display_name}</P>
+            <Badge tone={x.status === "not_connected" ? "bad" : "warn"} text={label(locale, x.status)} /></View>)}
+        </Card>
+      </View> : null}
     </View>
   );
 }
@@ -150,7 +186,7 @@ export function MarketScreen({ t, locale, org }: Props) {
       {!result ? <Loading text={t.loading} /> : !result.ok ? <Alert text={t.apiDown} /> : result.data.map(j => (
         <Card key={j.id} title={j.query}>
           <View style={s.row}><P small>{j.target_country ?? "—"}</P><Badge tone={toneFor(j.status)} text={label(locale, j.status)} /></View>
-          {explainJob(t, j) ? <P small>{explainJob(t, j)}</P> : null}
+          {explainJob(t, j) ? <P small><Linked text={explainJob(t, j)!} /></P> : null}
           <P small muted>{(j.result?.sources ?? []).map(x => `${x.source}: ${label(locale, x.outcome)}`).join(", ") || "—"}</P>
           {["failed", "blocked", "cancelled"].includes(j.status) && org.role !== "viewer"
             ? <Button variant="secondary" title={t.jx_retry} onPress={() => retry(j.id)} /> : null}
@@ -208,12 +244,12 @@ export function ReportsScreen({ t, org }: Props) {
   return (
     <View style={{ gap: 12 }}>
       <H1>{t.reports}</H1>
-      <P muted>{t.reportsIntro}</P>
+      <P muted><Linked text={t.reportsIntro} /></P>
       <P small muted>{t.rp_explain}</P>
       {([[30, h30], [60, h60], [90, h90]] as const).map(([days, h]) => (
         <Card key={days} title={t.rp_after.replace("{n}", String(days))}>
           {!h.result ? <Loading text={t.loading} /> : !h.result.ok ? <Alert text={friendlyError(t, h.result.status)} />
-            : h.result.data.evaluated === 0 ? <P muted>{t.rp_none}</P> : <>
+            : h.result.data.evaluated === 0 ? <P muted><Linked text={t.rp_none} /></P> : <>
             <P>{h.result.data.precision === null ? "—" : `%${Math.round(h.result.data.precision * 100)}`} · {t.rp_precision}</P>
             <P small>{t.rp_tp}: {h.result.data.true_positive}</P>
             <P small>{t.rp_fp}: {h.result.data.false_positive}</P>
@@ -241,6 +277,8 @@ export function SettingsScreen({ t, me, org, locale, onLocale, onOrg, onLogout, 
   t: Dict; me: Me; org: Org; locale: Locale; onLocale: (l: Locale) => void; onOrg: (o: Org) => void; onLogout: () => void;
   onDeleted: () => void; nav: Nav;
 }) {
+  const googleProvider=useApi<{google_linked:boolean}>("/v1/me/auth/providers");
+  const googleLinked=googleProvider.result?.ok&&googleProvider.result.data.google_linked;
   return (
     <View style={{ gap: 12 }}>
       <H1>{t.settings}</H1>
@@ -257,34 +295,44 @@ export function SettingsScreen({ t, me, org, locale, onLocale, onOrg, onLogout, 
         <P small muted>{t.bl_intro}</P>
         <Button title={t.bl_open} onPress={() => nav("billing")} />
       </Card>
+      <Card title="Google">
+        <P small muted>{googleLinked?t.googleLinked:t.googleLinkHint}</P>
+        {!googleLinked?<Button variant="secondary" title={t.googleLink} onPress={()=>{void Linking.openURL(AUTH_WEB_URL+"/settings");}}/>:null}
+      </Card>
       <Card title={t.language}>
         <View style={s.row}>
-          <Button variant={locale === "tr" ? "primary" : "secondary"} title="Türkçe" onPress={() => onLocale("tr")} />
-          <Button variant={locale === "en" ? "primary" : "secondary"} title="English" onPress={() => onLocale("en")} />
+          {LOCALES.map(l => <Button key={l} variant={locale === l ? "primary" : "secondary"} title={LANGUAGE_NAMES[l]} onPress={() => onLocale(l)} />)}
         </View>
         <P small muted>{t.fontHint}</P>
       </Card>
-      <DeleteAccount t={t} onDeleted={onDeleted} />
+      <DeleteAccount t={t} userId={me.user.id} onDeleted={onDeleted} />
       <Button variant="secondary" title={t.logout} onPress={onLogout} />
     </View>
   );
 }
 
-function DeleteAccount({ t, onDeleted }: { t: Dict; onDeleted: () => void }) {
+function DeleteAccount({ t, userId, onDeleted }: { t: Dict; userId:string; onDeleted: () => void }) {
   const [password, setPassword] = useState("");
   const [message, setMessage] = useState<string | null>(null);
+  const providers=useApi<{has_password:boolean}>("/v1/me/auth/providers");
+  const googleOnly=providers.result?.ok&&providers.result.data.has_password===false;
+  const [confirmed,setConfirmed]=useState(false);
+  async function freshGoogle(){try{await googleSignIn(userId);setMessage(null);}catch{setMessage(t.googleFailed);}}
   async function confirm() {
-    const r = await api("/v1/me/delete", { method: "POST", body: { password } });
+    const r = await api("/v1/me/delete", { method: "POST", body: { password,confirm_delete:googleOnly&&confirmed } });
     if (r.ok) { setPassword(""); onDeleted(); return; }
     setMessage(r.status === 409 ? t.transferFirst : r.status === 403 ? t.loginFailed : t.apiDown);
   }
   return (
     <Card title={t.deleteAccount}>
       <P small>{t.deleteWarning}</P>
-      <P small muted>{t.exportHint}</P>
+      <P small muted><Linked text={t.exportHint} /></P>
       {message ? <Alert text={message} /> : null}
-      <Field label={t.password} value={password} onChange={setPassword} secure autoComplete="password" />
-      <Button variant="secondary" title={t.deleteAccount} onPress={confirm} disabled={!password}
+      {googleOnly?<>
+        <Button variant="secondary" title={t.googleFreshLogin} onPress={freshGoogle}/>
+        <Button variant="secondary" title={(confirmed?"✓ ":"☐ ")+t.googleDeleteConfirm} onPress={()=>setConfirmed(!confirmed)}/>
+      </>:<Field label={t.password} value={password} onChange={setPassword} secure autoComplete="password"/>}
+      <Button variant="secondary" title={t.deleteAccount} onPress={confirm} disabled={googleOnly?!confirmed:!password}
         hint={t.deleteWarning} />
     </Card>
   );
@@ -311,7 +359,6 @@ export function ProductScreen({ t, locale, org, params }: Props & { params: Reco
           <Badge tone={toneFor(latest.status)} text={label(locale, latest.status)} />
           {Object.entries(latest.components).map(([k, c]) => (
             <P key={k} small>{k} ({Math.round(Number(c.weight) * 100)}%): {c.value ?? "—"} — {c.reason}</P>))}
-          <P small muted>{t.disclaimer}</P>
         </Card>)}
     </View>
   );

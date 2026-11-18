@@ -7,8 +7,6 @@ name: Android build
 # Public build repository: only manual runs and pushes to main (no pull_request trigger, so code from forks
 # never runs with the signing secrets). Secrets stay in this repository's GitHub Secrets.
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 jobs:
   build:

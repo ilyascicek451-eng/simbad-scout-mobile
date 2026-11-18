@@ -27,9 +27,10 @@ export function BillingScreen({ t, org }: { t: Dict; org: Org }) {
   const planName = (p: string) => (t[`bl_plan_${p}` as keyof Dict] as string | undefined) ?? p;
 
   async function buy(plan: string) {
+    if (!plans.result?.ok || !plans.result.data.test_mode) return;
     setBusy(true); setMessage(null);
     const key = newKey();
-    const r = await api<{ checkout: { id: string } }>(`${base}/checkout`, { method: "POST", body: { plan },
+    const r = await api<{ checkout: { id: string } }>(`${base}/checkout`, { method: "POST", body: { plan, provider: "test" },
       headers: { "Idempotency-Key": key } });
     if (r.ok) {
       const done = await api<{ outcome: string }>(`${base}/test/complete`, { method: "POST",
@@ -60,13 +61,14 @@ export function BillingScreen({ t, org }: { t: Dict; org: Org }) {
   if (!current.result || !plans.result) return <Loading text={t.loading} />;
   if (!current.result.ok || !plans.result.ok) return <Alert text={t.apiDown} />;
   const sub = current.result.data.subscription;
+  const testMode = plans.result.data.test_mode;
   const active = !!sub && (sub.status === "active" || sub.status === "past_due");
   const currentPlan = current.result.data.plan;
 
   return (
     <View style={{ gap: 12 }}>
       <H1>{t.billing}</H1>
-      {plans.result.data.test_mode ? <Alert text={t.bl_testMode} /> : null}
+      {testMode ? <Alert text={t.bl_testMode} /> : null}
       <P small muted>{t.bl_playNote}</P>
       {message ? <Alert text={message} /> : null}
       <Card title={t.bl_current}>
@@ -96,7 +98,7 @@ export function BillingScreen({ t, org }: { t: Dict; org: Org }) {
             {p.plan === "free" ? <P small muted>{t.bl_freeNote}</P>
               : <P>{price ? fill(t.bl_price, { amount: price.amount }) : t.bl_noPrice}</P>}
             {isCurrent ? <Badge tone="good" text={t.bl_isCurrent} /> : null}
-            {isOwner && p.plan !== "free" && price && !isCurrent ? (
+            {isOwner && testMode && p.plan !== "free" && price && !isCurrent ? (
               <Button title={busy ? t.loading : t.bl_buy} onPress={() => buy(p.plan)} disabled={busy}
                 hint={t.bl_testMode} />) : null}
           </Card>

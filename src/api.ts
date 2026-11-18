@@ -54,7 +54,9 @@ export async function api<T>(path: string, init: { method?: string; body?: unkno
     if (token) headers.Authorization = `Bearer ${token}`;
   }
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 15000);
+  // Ürün Bul araştırmaları (tedarikçi, pazar siteleri, 1688) bir dakikayı bulabilir; diğerleri 15 saniyede biter
+  const slow = path.includes("/supplier-compare?") || /\/discover(\?|\/compare|\/factory|\/pitch|\/photo)/.test(path);
+  const timer = setTimeout(() => controller.abort(), slow ? 90000 : path.includes("/catalogs/") ? 55000 : 15000);
   try {
     const response = await fetch(API.url + path, { method: init.method ?? "GET", headers, signal: controller.signal,
       body: init.body === undefined ? undefined : JSON.stringify(init.body) });

@@ -1,9 +1,15 @@
 import React, { type ReactNode } from "react";
-import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View, type KeyboardTypeOptions } from "react-native";
+import { ActivityIndicator, Appearance, Pressable, StyleSheet, Text, TextInput, View, type KeyboardTypeOptions } from "react-native";
 
-// Spec §17 palette
-export const C = { bg: "#131B2A", deep: "#0F2E24", gold: "#D4AF37", ink: "#F8F5EC", muted: "#D2D9D6",
-  line: "#43505F", panel: "#1B2B3A", warn: "#FFE0BD" };
+// Renkler telefona göre (web ile aynı): koyu temada "Gece mavisi", açık temada "Açık ve ferah". Uygulama açılırken seçilir.
+const DARK = { bg: "#0A1633", deep: "#1B3A78", gold: "#FFD23F", ink: "#FFFFFF", muted: "#CFDCF7", line: "#3A62B8",
+  panel: "#132A5C", warn: "#FFD9A8", pick: "#1F4FB3", okbg: "#0D3B2E", okline: "#22A06B", oktext: "#8FE3B8", bad: "#FF9FB4",
+  onGold: "#0A1633" };
+const LIGHT = { bg: "#EEF3FB", deep: "#DCE8FF", gold: "#1A5FE0", ink: "#0D1A33", muted: "#3F4E6B", line: "#B9C8E4",
+  panel: "#FFFFFF", warn: "#8A4B00", pick: "#DCE8FF", okbg: "#E3F6EC", okline: "#3FAE76", oktext: "#17663F", bad: "#C0264B",
+  onGold: "#FFFFFF" };
+export const IS_LIGHT = Appearance.getColorScheme() === "light";
+export const C = IS_LIGHT ? LIGHT : DARK;
 
 export function Card({ title, children }: { title?: string; children: ReactNode }) {
   return (
@@ -84,7 +90,7 @@ export const s = StyleSheet.create({
   button: { minHeight: 48, minWidth: 48, borderRadius: 10, paddingHorizontal: 16, justifyContent: "center", alignItems: "center" },
   primary: { backgroundColor: C.gold },
   secondary: { borderWidth: 1, borderColor: C.gold },
-  primaryText: { color: C.bg, fontWeight: "700", fontSize: 16 },
+  primaryText: { color: C.onGold, fontWeight: "700", fontSize: 16 },
   secondaryText: { color: C.gold, fontSize: 16 },
   input: { minHeight: 48, borderWidth: 1, borderColor: C.line, borderRadius: 10, color: C.ink, paddingHorizontal: 12, fontSize: 16 },
   alert: { borderWidth: 1, borderColor: C.warn, color: C.warn, borderRadius: 12, padding: 12, fontSize: 15 },

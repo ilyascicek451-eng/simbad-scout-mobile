@@ -3,6 +3,52 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { DICTIONARIES, label } from "../src/i18n.ts";
 import { resolveApiUrl } from "../src/config.ts";
+import { PHOTO_BASE64_LIMIT, preparePhoto } from "../src/photo.ts";
+import { rivalsUrl, searchQueryFor } from "../src/links.ts";
+
+const SEARCH_PROOF = [
+  ["kedi tırmalama tahtası", "cat scratcher", "Katzenkratzbrett"], ["kadın spor tayt", "women's sports leggings", "Damen Sportleggings"],
+  ["bluetooth kulaklık", "bluetooth headphones", "Bluetooth Kopfhörer"], ["araba telefon tutucu", "car phone holder", "Auto Handyhalterung"],
+  ["bebek bezi çantası", "diaper bag", "Wickeltasche"], ["köpek su şişesi", "dog water bottle", "Hundetrinkflasche"],
+  ["güneş enerjili lamba", "solar lamp", "Solarlampe"], ["mutfak düzenleyici", "kitchen organizer", "Küchenorganizer"],
+  ["kablosuz şarj cihazı", "wireless charger", "Kabelloses Ladegerät"], ["çocuk boyama seti", "kids colouring set", "Malset für Kinder"],
+  ["saç şekillendirme fırçası", "hair styling brush", "Haarstylingbürste"], ["kamp sandalyesi", "camping chair", "Campingstuhl"],
+  ["bisiklet telefon çantası", "bicycle phone bag", "Fahrrad Handytasche"], ["makyaj düzenleyici", "makeup organizer", "Make-up-Organizer"],
+  ["akıllı saat kayışı", "smartwatch strap", "Smartwatch Armband"],
+] as const;
+
+test("mobile external searches match the web market-language rule for 15 products", () => {
+  for (const [tr, en, de] of SEARCH_PROOF) for (const [country, expected] of [["TR", tr], ["GB", en], ["DE", de]] as const) {
+    const query = searchQueryFor(country, tr, expected);
+    assert.equal(query, expected);
+    const url = new URL(rivalsUrl(country, query));
+    assert.equal(url.searchParams.get(country === "TR" ? "q" : "_nkw"), expected);
+  }
+});
+
+test("photos are resized, encoded as JPEG and retried once at lower quality", async () => {
+  const calls: unknown[][] = [];
+  const photo = await preparePhoto({ uri: "file://photo.png", width: 3000, height: 2000 }, async (...args) => {
+    calls.push(args);
+    return { base64: calls.length === 1 ? "x".repeat(PHOTO_BASE64_LIMIT + 1) : "ready" };
+  });
+  assert.equal(photo, "ready");
+  assert.deepEqual(calls.map(call => [call[1], call[2]]), [
+    [[{ resize: { width: 1280 } }], { compress: 0.8, format: "jpeg", base64: true }],
+    [[{ resize: { width: 1280 } }], { compress: 0.5, format: "jpeg", base64: true }],
+  ]);
+});
+
+test("photos over the request limit after both attempts are rejected", async () => {
+  let attempts = 0;
+  const photo = await preparePhoto({ uri: "file://photo.webp", width: 900, height: 1200 }, async (_uri, actions) => {
+    attempts += 1;
+    assert.deepEqual(actions, []);
+    return { base64: "x".repeat(PHOTO_BASE64_LIMIT + 1) };
+  });
+  assert.equal(photo, null);
+  assert.equal(attempts, 2);
+});
 
 test("both languages define the same, non-empty keys", () => {
   const keys = Object.keys(DICTIONARIES.tr).sort();
@@ -46,4 +92,63 @@ test("a loss is never shown as a good margin", async () => {
   assert.equal(marginTone("8"), "mixed");
   assert.equal(marginTone("25"), "rising");
   assert.equal(marginTone(null), null);
+});
+
+test("remembered Find choices accept only known countries and budgets", async () => {
+  const { parsePrefs } = await import("../src/prefs-parse.ts");
+  const codes = ["GB", "DE", "TR"];
+  assert.deepEqual(parsePrefs('{"country":"DE","budget":"mid"}', codes), { country: "DE", budget: "mid" });
+  assert.deepEqual(parsePrefs('{"country":"XX","budget":"huge"}', codes), { country: null, budget: null });
+  assert.deepEqual(parsePrefs("not json", codes), { country: null, budget: null });
+  assert.deepEqual(parsePrefs(null, codes), { country: null, budget: null });
+});
+
+test("screen names in texts become taps to the same screen or the web page", async () => {
+  const { parseLinked, target } = await import("../src/linked.ts");
+  assert.deepEqual(parseLinked("[[Listem|/list]]'de"), [{ text: "Listem", href: "/list" }, { text: "'de" }]);
+  assert.deepEqual(target("/list"), { screen: "list" });
+  assert.deepEqual(target("/settings?open=support#support"), { screen: "settings" });
+  assert.deepEqual(target("web:/reports"), { web: "/reports" });
+  assert.deepEqual(parseLinked("[[x|https://evil.example]]"), [{ text: "x" }]);
+});
+
+test("mobile billing completes only explicit test-provider checkouts", async () => {
+  const source = await import("node:fs/promises").then(fs => fs.readFile(new URL("../src/screens/Billing.tsx", import.meta.url), "utf8"));
+  assert.match(source, /test_mode\) return/);
+  assert.match(source, /provider: "test"/);
+  assert.match(source, /isOwner && testMode && p\.plan/);
+});
+
+test("API hook ignores stale requests and post-unmount updates", async () => {
+  const source = await import("node:fs/promises").then(fs => fs.readFile(new URL("../src/useApi.ts", import.meta.url), "utf8"));
+  assert.match(source, /id === request\.current/);
+  assert.match(source, /mounted\.current/);
+  assert.match(source, /request\.current \+= 1/);
+});
+
+test("store cards distinguish API errors from empty data and offer retry", async () => {
+  const source = await import("node:fs/promises").then(fs => fs.readFile(new URL("../src/screens/Store.tsx", import.meta.url), "utf8"));
+  assert.match(source, /!saved\.result\.ok/);
+  assert.match(source, /onPress=\{saved\.reload\}/);
+  assert.match(source, /!stores\.result\.ok/);
+  assert.match(source, /onPress=\{stores\.reload\}/);
+});
+
+test("store title is explicitly translated in all seven languages", () => {
+  const expected = { tr: "Mağazam", en: "My store", es: "Mi tienda", de: "Mein Shop", fr: "Ma boutique", pt: "Minha loja", it: "Il mio negozio" };
+  for (const [locale, title] of Object.entries(expected)) assert.equal(DICTIONARIES[locale as keyof typeof DICTIONARIES].store, title);
+});
+
+
+test("Android navigation matches the web journey sections in every language", async () => {
+  const fs = await import("node:fs/promises");
+  const source = await fs.readFile(new URL("../App.tsx", import.meta.url), "utf8");
+  assert.match(source, /const TABS = \["home", "discover", "supply", "store", "marketing"\]/);
+  assert.match(source, /const MORE = \["list", "assistant"/);
+  const sections = await fs.readFile(new URL("../src/screens/Sections.tsx", import.meta.url), "utf8");
+  for (const locale of ["tr", "en", "es", "de", "fr", "pt", "it"]) {
+    assert.match(sections, new RegExp(`\\n  ${locale}: \\{ supply:`));
+  }
+  assert.match(sections, /suppliers\/cj/);
+  assert.match(sections, /ads\/meta/);
 });

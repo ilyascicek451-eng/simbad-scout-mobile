@@ -1,9 +1,40 @@
-// Turkish (default) and English. Same keys in every language (checked by tests/i18n.test.ts).
-export type Locale = "tr" | "en";
+// Turkish and English are complete; Spanish, German, French, Portuguese and Italian translate the English dictionary
+// key by key (src/locales) and fall back to English for anything not translated yet.
+import { de } from "./locales/de.ts";
+import { es } from "./locales/es.ts";
+import { fr } from "./locales/fr.ts";
+import { it } from "./locales/it.ts";
+import { pt } from "./locales/pt.ts";
+
+export const LOCALES = ["tr", "en", "es", "de", "fr", "pt", "it"] as const;
+export type Locale = (typeof LOCALES)[number];
+export type TextLocale = "tr" | "en";
+export const LANGUAGE_NAMES: Record<Locale, string> = {
+  tr: "Türkçe", en: "English", es: "Español", de: "Deutsch", fr: "Français", pt: "Português", it: "Italiano",
+};
+const INTL_TAGS: Record<Locale, string> = { tr: "tr-TR", en: "en-GB", es: "es-ES", de: "de-DE", fr: "fr-FR", pt: "pt-BR", it: "it-IT" };
+export const base = (locale: Locale): TextLocale => (locale === "tr" ? "tr" : "en");
+export const intlTag = (locale: Locale): string => INTL_TAGS[locale];
+export function isLocale(value: unknown): value is Locale {
+  return typeof value === "string" && (LOCALES as readonly string[]).includes(value);
+}
+/** The phone's language ("es-MX", "pt_BR"…) → a supported locale; anything else → English. */
+export function localeFromLanguage(tag: string): Locale {
+  const code = tag.toLowerCase().split(/[-_]/)[0];
+  return isLocale(code) ? code : "en";
+}
+/** Language of the phone, read from the JavaScript engine's own locale data (no extra permission or library). */
+export function deviceLocale(): Locale {
+  try { return localeFromLanguage(Intl.DateTimeFormat().resolvedOptions().locale ?? ""); } catch { return "en"; }
+}
 
 const tr = {
+  googleContinue: "Google ile devam et", googleFailed: "Google girişi tamamlanamadı. Tekrar deneyin.",
+  googleLinkRequired: "Bu e-postayla bir hesabınız var. Önce parolanızla giriş yapın; Ayarlar’dan Google hesabınızı bağlayın.",
+  googleLinked: "Google hesabı bağlı", googleLink: "Google hesabını bağla", googleLinkHint: "Güvenli web ayarları açılır. Aynı hesabınıza giriş yapıp Google’ı bağladıktan sonra uygulamaya geri dönün.",
+  googleDeleteConfirm: "Hesabımı ve verilerimi silmeyi onaylıyorum", googleFreshLogin: "Silmeden önce Google ile yeniden doğrula",
   appName: "SİMBAD SCOUT", tagline: "Yapay zekâ destekli pazar fırsatı istihbaratı",
-  home: "Ana Sayfa", opportunities: "Fırsatlar", market: "Pazar Analizi", competitors: "Rakipler",
+  home: "Ana Sayfa", discover: "Ürün Bul", opportunities: "Fırsatlar", market: "Pazar Analizi", competitors: "Rakipler",
   suppliers: "Tedarikçiler", reports: "Raporlar", store: "Mağazam", settings: "Ayarlar",
   login: "Giriş yap", register: "Hesap oluştur", logout: "Çıkış yap", email: "E-posta", password: "Parola",
   organization: "İşletme adı", back: "Geri", loading: "Yükleniyor…", retry: "Tekrar dene",
@@ -20,14 +51,14 @@ const tr = {
   computing: "Hesaplanamadı (maliyet eksik)", notScored: "Puanlanmadı", unknown: "Bilinmiyor",
   newJob: "Yeni araştırma", query: "Arama ifadesi", country: "Ülke (ör. Türkiye veya TR)", start: "Başlat",
   queued: "Görev kuyruğa alındı.", queueNotConfigured: "Görev kaydedildi; kuyruk yapılandırılmadığı için henüz çalışmayacak.",
-  reportsIntro: "Günlük ve haftalık raporlar her gün kendiliğinden oluşur; PDF/CSV olarak web uygulamasındaki Raporlar sayfasından indirilir. Aşağıda önerilerin gerçek sonuçlarla karşılaştırması var.",
+  reportsIntro: "Günlük ve haftalık raporlar her gün kendiliğinden oluşur; PDF/CSV olarak [[web uygulamasındaki Raporlar sayfasından|web:/reports]] indirilir. Aşağıda önerilerin gerçek sonuçlarla karşılaştırması var.",
   evaluated: "Değerlendirilen", insufficientSample: "Örneklem yetersiz; doğruluk iddiası yok.",
   storeIntro: "Shopify bağlantısı henüz yok. Mağazanızda hiçbir değişiklik yapılmaz.",
   account: "Hesap", language: "Dil", fontHint: "Yazı boyutu, Android ayarlarındaki yazı boyutunu izler.",
   reasons: "Gerekçeler", scoreNow: "Şimdi puanla", disclaimer: "Puanlar yön göstericidir; satış veya kazanç garantisi değildir.",
-  devBuild: "Geliştirme sürümü — ticari kullanıma hazır değil.",
+  devBuild: "Beta sürümü — görüşleriniz bizim için değerli.",
   deleteAccount: "Hesabımı kalıcı olarak sil", deleteWarning: "Hesabınız ve tek üyesi olduğunuz işletmelerin tüm verileri kalıcı olarak silinir. Geri alınamaz.",
-  transferFirst: "Paylaşılan bir işletmenin tek sahibisiniz. Önce sahipliği devredin.", exportHint: "Verilerinizi web uygulamasındaki Ayarlar ekranından indirebilirsiniz.",
+  transferFirst: "Paylaşılan bir işletmenin tek sahibisiniz. Önce sahipliği devredin.", exportHint: "Verilerinizi [[web uygulamasındaki Ayarlar ekranından|web:/settings?open=privacy#privacy]] indirebilirsiniz.",
   assistant: "Asistan", asIntro: "Asistan yalnızca kayıtlı verilerinizden yanıt verir, sizin yetkilerinizle işlem yapar ve bitmemiş işi bitti diye göstermez.",
   asPlaceholder: "Ne araştırmak istersiniz?", asSend: "Gönder", asEmpty: "Henüz mesaj yok.", asYou: "Siz", asBot: "Asistan",
   asExamples: "Örnekler", asRefresh: "Yenile",
@@ -55,8 +86,8 @@ const tr = {
   sec_ev_pwChanged: "Parola değiştirildi", sec_ev_pwFailed: "Parola değiştirme denemesi başarısız",
   gs_title: "Başlangıç rehberi", gs_progress: "{done}/{total} adım tamam", gs_done: "tamamlandı",
   gs_source: "Bir veri kaynağı bağlansın", gs_source_hint: "Gerçek pazar verisi için sunucuya en az bir kaynak anahtarı (ör. YouTube) eklenmeli. Bu adımı hesap sahibi yapar.",
-  gs_product: "İlk ürün fikrinizi ekleyin", gs_product_hint: "Asistana ya da web uygulamasındaki Fırsatlar sayfasına ürün adını yazın.",
-  gs_research: "İlk araştırmayı başlatın", gs_research_hint: "Pazar analizi ekranında konu ve ülke yazıp başlatın.",
+  gs_product: "İlk ürün fikrinizi ekleyin", gs_product_hint: "[[Asistana|/assistant]] ya da [[Fırsatlar|/opportunities]] sayfasına ürün adını yazın.",
+  gs_research: "İlk araştırmayı başlatın", gs_research_hint: "[[Pazar analizi|/market]] ekranında konu ve ülke yazıp başlatın.",
   gs_report: "İlk raporunuzu oluşturun", gs_report_hint: "Günlük rapor her gün kendiliğinden de oluşur.",
   er_400: "İstek geçersiz. Bilgileri kontrol edip tekrar deneyin.", er_401: "Oturumunuzun süresi doldu. Lütfen yeniden giriş yapın.",
   er_403: "Bu işlem için yetkiniz yok ya da girdiğiniz parola hatalı.", er_404: "Kayıt bulunamadı; silinmiş olabilir.",
@@ -64,7 +95,7 @@ const tr = {
   er_413: "Gönderilen veri çok büyük.", er_422: "Bazı alanlar geçersiz. Zorunlu alanları ve biçimleri kontrol edin.",
   er_429: "Çok fazla istek ya da günlük sınır doldu. Biraz bekleyip tekrar deneyin.",
   er_5xx: "Sunucuda geçici bir sorun oluştu. Birkaç dakika sonra tekrar deneyin.",
-  jx_completed: "Araştırma tamamlandı: {n} gözlem toplandı. Sonuçlar puanlanınca Fırsatlar'da görünür.",
+  jx_completed: "Araştırma tamamlandı: {n} gözlem toplandı. Sonuçlar puanlanınca [[Fırsatlar|/opportunities]]'da görünür.",
   jx_noSources: "Hiçbir veri kaynağı bağlı olmadığı için araştırma yapılamadı — uydurma sonuç üretilmez. Hesap sahibinin sunucuya en az bir kaynak anahtarı (ör. YouTube) eklemesi gerekiyor; sonra “Yeniden dene” yeterli.",
   jx_budget: "Bağlı kaynaklar ücretli ve aylık veri bütçeniz 0 olduğu için hiçbir şey alınmadı.",
   jx_rateLimited: "Kaynağın günlük ücretsiz kotası doldu. Yarın tekrar deneyin (ücretli pakete otomatik geçilmez).",
@@ -75,8 +106,11 @@ const tr = {
   rp_explain: "Öneriler, sonraki 30/60/90 günde kaydedilen gerçek satış sonuçlarıyla karşılaştırılır. “İyi gitti” = en az 10 sipariş ve kâr. Yalnızca öneriden sonra başlayan sonuçlar sayılır.",
   rp_after: "{n} gün sonra", rp_precision: "isabet oranı",
   rp_tp: "Önerildi ve iyi gitti", rp_fp: "Önerildi ama iyi gitmedi", rp_fn: "Önerilmedi ama iyi gitti", rp_tn: "Önerilmedi, iyi de gitmedi",
-  rp_none: "Henüz değerlendirilecek öneri yok.",
-  otpLabel: "Doğrulama kodu", otpHint: "Yalnızca iki adımlı doğrulama açıksa: uygulamadaki 6 haneli kod ya da bir kurtarma kodu. Parolanızı unuttuysanız web uygulamasındaki “Parolamı unuttum” bağlantısını kullanın.",
+  rp_none: "Henüz değerlendirilecek öneri yok. Puanlanmış bir ürünün sayfasında [[satış sonucunu girdikçe|web:/opportunities]] burası dolar.",
+  otpLabel: "Doğrulama kodu", otpHint: "Yalnızca iki adımlı doğrulama açıksa: uygulamadaki 6 haneli kod ya da bir kurtarma kodu. Parolanızı unuttuysanız [[“Parolamı unuttum”|web:/forgot-password]] sayfasını kullanın.",
+  forgot: "Şifremi unuttum", forgotTitle: "Şifrenizi sıfırlayın", forgotIntro: "Hesabınızın e-postasını yazın; şifrenizi yenilemeniz için bir bağlantı gönderelim. Bağlantı e-postanızda, tarayıcıda açılır.",
+  sendLink: "Sıfırlama bağlantısı gönder", resetSent: "Bu e-postayla bir hesap varsa sıfırlama bağlantısı gönderdik. Gelen kutunuza (ve gereksiz klasörüne) bakın.",
+  backToLogin: "‹ Girişe dön", showPw: "Göster", hidePw: "Gizle", noAccountShort: "Hesabınız yok mu?", haveAccountShort: "Hesabınız var mı?", orEmail: "ya da e-postayla",
   mfaRequired: "Bu hesapta iki adımlı doğrulama açık. Kimlik doğrulama uygulamanızdaki 6 haneli kodu da yazın.",
   mfaInvalid: "Doğrulama kodu geçersiz ya da daha önce kullanılmış. Telefonunuzdaki saatin doğru olduğundan emin olun.",
   notVerified: "Giriş için önce e-posta adresinizi doğrulamanız gerekiyor. Gelen kutunuzdaki bağlantıyı açın.",
@@ -96,8 +130,12 @@ const tr = {
 export type Dict = typeof tr;
 
 const en: Dict = {
+  googleContinue: "Continue with Google", googleFailed: "Google sign-in could not be completed. Please try again.",
+  googleLinkRequired: "An account already uses this email. Sign in with your password, then link Google in Settings.",
+  googleLinked: "Google account linked", googleLink: "Link Google account", googleLinkHint: "Secure web settings will open. Sign in to the same account and link Google, then return to the app.",
+  googleDeleteConfirm: "I confirm deletion of my account and data", googleFreshLogin: "Verify with Google before deleting",
   appName: "SIMBAD SCOUT", tagline: "AI market opportunity intelligence",
-  home: "Home", opportunities: "Opportunities", market: "Market analysis", competitors: "Competitors",
+  home: "Home", discover: "Find products", opportunities: "Opportunities", market: "Market analysis", competitors: "Competitors",
   suppliers: "Suppliers", reports: "Reports", store: "My store", settings: "Settings",
   login: "Sign in", register: "Create account", logout: "Sign out", email: "Email", password: "Password",
   organization: "Business name", back: "Back", loading: "Loading…", retry: "Retry",
@@ -114,14 +152,14 @@ const en: Dict = {
   computing: "Not computable (costs missing)", notScored: "Not scored", unknown: "Unknown",
   newJob: "New research", query: "Search phrase", country: "Country (e.g. Germany or DE)", start: "Start",
   queued: "Job queued.", queueNotConfigured: "Job saved; the queue is not configured, so it will not run yet.",
-  reportsIntro: "Daily and weekly reports are created automatically; download them as PDF/CSV from Reports in the web app. Below, recommendations are compared with real outcomes.",
+  reportsIntro: "Daily and weekly reports are created automatically; download them as PDF/CSV from [[Reports in the web app|web:/reports]]. Below, suggestions are compared with real outcomes.",
   evaluated: "Evaluated", insufficientSample: "Sample too small; no accuracy claim.",
   storeIntro: "Shopify is not connected yet. Nothing in your store is changed.",
   account: "Account", language: "Language", fontHint: "Text size follows the Android font size setting.",
   reasons: "Reasons", scoreNow: "Score now", disclaimer: "Scores are indicative; not a sales or profit guarantee.",
-  devBuild: "Development build — not ready for commercial use.",
+  devBuild: "Beta — your feedback helps us improve.",
   deleteAccount: "Permanently delete my account", deleteWarning: "Your account and all data of organizations where you are the only member are permanently deleted. This cannot be undone.",
-  transferFirst: "You are the only owner of a shared organization. Transfer ownership first.", exportHint: "You can download your data from Settings in the web app.",
+  transferFirst: "You are the only owner of a shared organization. Transfer ownership first.", exportHint: "You can download your data from [[Settings in the web app|web:/settings?open=privacy#privacy]].",
   assistant: "Assistant", asIntro: "The assistant answers only from your stored data, acts with your permissions and never shows unfinished work as done.",
   asPlaceholder: "What would you like to research?", asSend: "Send", asEmpty: "No messages yet.", asYou: "You", asBot: "Assistant",
   asExamples: "Examples", asRefresh: "Refresh",
@@ -149,8 +187,8 @@ const en: Dict = {
   sec_ev_pwChanged: "Password changed", sec_ev_pwFailed: "Failed password change",
   gs_title: "Getting started", gs_progress: "{done}/{total} steps done", gs_done: "done",
   gs_source: "Connect a data source", gs_source_hint: "Real market data needs at least one source key (e.g. YouTube) on the server. The account owner does this step.",
-  gs_product: "Add your first product idea", gs_product_hint: "Tell the assistant, or use Opportunities in the web app.",
-  gs_research: "Start your first research", gs_research_hint: "On Market analysis, type a topic and country and start.",
+  gs_product: "Add your first product idea", gs_product_hint: "Tell the [[assistant|/assistant]], or use [[Opportunities|/opportunities]].",
+  gs_research: "Start your first research", gs_research_hint: "On [[Market analysis|/market]], type a topic and country and start.",
   gs_report: "Create your first report", gs_report_hint: "The daily report is also created automatically every day.",
   er_400: "The request was not valid. Check the details and try again.", er_401: "Your session has expired. Please sign in again.",
   er_403: "You don't have permission for this, or the password you entered is wrong.", er_404: "Not found; it may have been deleted.",
@@ -158,7 +196,7 @@ const en: Dict = {
   er_413: "The data sent is too large.", er_422: "Some fields are not valid. Check the required fields and formats.",
   er_429: "Too many requests or a daily limit was reached. Wait a little and try again.",
   er_5xx: "The server had a temporary problem. Try again in a few minutes.",
-  jx_completed: "Research finished: {n} observations collected. Results appear under Opportunities once scored.",
+  jx_completed: "Research finished: {n} observations collected. Results appear under [[Opportunities|/opportunities]] once scored.",
   jx_noSources: "No data source is connected, so nothing could be researched — no made-up results are produced. The account owner must add at least one source key (e.g. YouTube) on the server; then just retry.",
   jx_budget: "The connected sources are paid and your monthly data budget is 0, so nothing was fetched.",
   jx_rateLimited: "The source's free daily quota is used up. Try again tomorrow (no automatic paid upgrade).",
@@ -166,11 +204,14 @@ const en: Dict = {
   jx_failed: "The research could not finish because of an error (code: {code}). Please retry.",
   jx_running: "The research is queued or running. Refresh in a moment.",
   jx_quota: "Today's research allowance is used up. Try again tomorrow.", jx_retry: "Retry",
-  rp_explain: "Recommendations are compared with the real sales results recorded over the next 30/60/90 days. “Did well” = at least 10 orders and a profit. Only results that start after the recommendation count.",
+  rp_explain: "Suggestions are compared with the real sales results recorded over the next 30/60/90 days. “Did well” = at least 10 orders and a profit. Only results that start after the suggestion count.",
   rp_after: "After {n} days", rp_precision: "hit rate",
-  rp_tp: "Recommended and did well", rp_fp: "Recommended but did not do well", rp_fn: "Not recommended but did well", rp_tn: "Not recommended, did not do well",
-  rp_none: "Nothing to evaluate yet.",
-  otpLabel: "Verification code", otpHint: "Only if two-step verification is on: the 6-digit code from the app, or a recovery code. Forgot your password? Use “Forgot password” in the web app.",
+  rp_tp: "Suggested and did well", rp_fp: "Suggested but did not do well", rp_fn: "Not suggested but did well", rp_tn: "Not suggested, did not do well",
+  rp_none: "Nothing to evaluate yet. This fills in as you [[record sales results|web:/opportunities]] on scored products.",
+  otpLabel: "Verification code", otpHint: "Only if two-step verification is on: the 6-digit code from the app, or a recovery code. Forgot your password? Use [[“Forgot password”|web:/forgot-password]].",
+  forgot: "Forgot password", forgotTitle: "Reset your password", forgotIntro: "Type your account's email; we send a link to set a new password. The link opens in your browser.",
+  sendLink: "Send reset link", resetSent: "If an account uses this email, we sent a reset link. Check your inbox (and spam).",
+  backToLogin: "‹ Back to sign in", showPw: "Show", hidePw: "Hide", noAccountShort: "No account yet?", haveAccountShort: "Already have an account?", orEmail: "or with email",
   mfaRequired: "Two-step verification is on for this account. Also enter the 6-digit code from your authenticator app.",
   mfaInvalid: "The code is invalid or already used. Make sure the time on your phone is correct.",
   notVerified: "Verify your e-mail address before signing in. Open the link in your inbox.",
@@ -187,9 +228,13 @@ const en: Dict = {
   nt_weekly_report: "Weekly report ready", nt_system_alert: "System alert: research job problem ({kind}) — {query}",
 };
 
-export const DICTIONARIES: Record<Locale, Dict> = { tr, en };
+export const PARTIAL: Record<Exclude<Locale, TextLocale>, Partial<Dict>> = { es, de, fr, pt, it };
+export const DICTIONARIES: Record<Locale, Dict> = {
+  tr, en,
+  ...Object.fromEntries(Object.entries(PARTIAL).map(([l, d]) => [l, { ...en, ...d }])) as Record<Exclude<Locale, TextLocale>, Dict>,
+};
 
-const LABELS: Record<Locale, Record<string, string>> = {
+const LABELS: Record<TextLocale, Record<string, string>> = {
   tr: { discovered: "Keşfedildi", researching: "Araştırılıyor", needs_verification: "Doğrulama gerekli",
         strong_candidate: "Güçlü fırsat adayı", commercially_viable: "Ticari açıdan uygun", rejected: "Elendi",
         rising: "Yükseliyor", mixed: "Çelişkili", flat_or_falling: "Durgun / düşüyor", insufficient_evidence: "Kanıt yetersiz",
@@ -205,8 +250,9 @@ const LABELS: Record<Locale, Record<string, string>> = {
 };
 
 export function label(locale: Locale, value: string | null | undefined): string {
-  if (value === null || value === undefined) return LABELS[locale].unknown;
-  return LABELS[locale][value] ?? value;
+  const own = LABELS[base(locale)];
+  if (value === null || value === undefined) return own.unknown;
+  return own[value] ?? value;
 }
 
 /** Fill "{name}" placeholders; unknown placeholders stay visible. */

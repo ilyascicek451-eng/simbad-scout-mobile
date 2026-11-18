@@ -1,10 +1,15 @@
-import React, { useCallback, useEffect, useState } from "react";
-import { BackHandler, Pressable, SafeAreaView, ScrollView, Text, View } from "react-native";
+import {BrandHeader} from "./src/components/BrandHeader";
+import { ProductSearchScreen } from "./src/screens/ProductSearch";
+import { DiscoverScreen } from "./src/screens/Discover";
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import { SafeAreaProvider, useSafeAreaInsets } from "react-native-safe-area-context";
+import { BackHandler, Modal, Platform, Pressable, SafeAreaView, ScrollView, Text, View } from "react-native";
 import { StatusBar } from "expo-status-bar";
+import {StatusBar as NativeStatusBar} from "react-native";
 import { API, api, clearServerUrl, deleteToken, getToken, loadServerUrl, serverIsBuiltIn } from "./src/api";
-import { DICTIONARIES, type Locale } from "./src/i18n";
+import { DICTIONARIES, deviceLocale, type Locale } from "./src/i18n";
 import type { Me, Org } from "./src/types";
-import { Alert, C, Loading, P } from "./src/ui";
+import { Alert, C, IS_LIGHT, Loading, P } from "./src/ui";
 import { AssistantScreen } from "./src/screens/Assistant";
 import { AuthScreen } from "./src/screens/Auth";
 import { ServerScreen } from "./src/screens/Server";
@@ -14,15 +19,43 @@ import { BillingScreen } from "./src/screens/Billing";
 import { CompetitorsScreen, HomeScreen, MarketScreen, OpportunitiesScreen, ProductScreen, ReportsScreen, SettingsScreen,
   StoreScreen, SuppliersScreen } from "./src/screens/Main";
 
-type Route = { screen: string; params: Record<string, string> };
-const MENU = ["home", "assistant", "opportunities", "market", "competitors", "suppliers", "reports", "store", "notifications", "settings"] as const;
+import {resumeGoogleSignIn} from "./src/google";
+import { TodayScreen } from "./src/screens/Today";
+import { MyListScreen } from "./src/screens/MyList";
+import { JourneyStoreScreen } from "./src/screens/Store";
+import { MarketingScreen, SECTION_COPY, SupplyScreen } from "./src/screens/Sections";
 
+type Route = { screen: string; params: Record<string, string> };
+// Alttaki 5 sekme (web ile aynı yolculuk) ve "⋯ Daha fazla" altındaki uzman araçları; hepsi geçmişi sıfırlar
+const TABS = ["home", "discover", "supply", "store", "marketing"] as const;
+const MORE = ["list", "assistant", "research", "opportunities", "market", "competitors", "suppliers", "reports", "notifications", "settings"] as const;
+const MENU = [...TABS, ...MORE] as const;
+const TAB_LABEL = {
+  tr: { home: ["🏠", "Bugün"], discover: ["🔍", "Ürün Bul"], supply: ["🏭", "Tedarik"], store: ["🏪", "Mağazam"], marketing: ["📣", "Pazarlama"] },
+  en: { home: ["🏠", "Today"], discover: ["🔍", "Find"], supply: ["🏭", "Supply"], store: ["🏪", "My store"], marketing: ["📣", "Marketing"] },
+  es: { home: ["🏠", "Hoy"], discover: ["🔍", "Buscar"], supply: ["🏭", "Suministro"], store: ["🏪", "Mi tienda"], marketing: ["📣", "Marketing"] },
+  de: { home: ["🏠", "Heute"], discover: ["🔍", "Finden"], supply: ["🏭", "Beschaffung"], store: ["🏪", "Mein Shop"], marketing: ["📣", "Marketing"] },
+  fr: { home: ["🏠", "Aujourd’hui"], discover: ["🔍", "Trouver"], supply: ["🏭", "Approvision."], store: ["🏪", "Ma boutique"], marketing: ["📣", "Marketing"] },
+  pt: { home: ["🏠", "Hoje"], discover: ["🔍", "Encontrar"], supply: ["🏭", "Fornecimento"], store: ["🏪", "Minha loja"], marketing: ["📣", "Marketing"] },
+  it: { home: ["🏠", "Oggi"], discover: ["🔍", "Trova"], supply: ["🏭", "Fornitura"], store: ["🏪", "Il mio negozio"], marketing: ["📣", "Marketing"] },
+} as const;
+
+/** Kenar boşlukları (çentik, durum çubuğu, Android gezinme çubuğu) bütün uygulama için bir kez ölçülür. */
 export default function App() {
-  const [locale, setLocale] = useState<Locale>("tr");
+  return <SafeAreaProvider><Root /></SafeAreaProvider>;
+}
+
+function Root() {
+  const insets = useSafeAreaInsets();
+  const scroller = useRef<ScrollView>(null);
+  // Ekranın kendi içindeki geri adımı (ör. Ürün Bul'da ürün → sonuçlar → seçimler); true dönerse geri orada yapıldı
+  const inner = useRef<(() => boolean) | null>(null);
+  const [locale, setLocale] = useState<Locale>(deviceLocale);
   const t = DICTIONARIES[locale];
   const [me, setMe] = useState<Me | null>(null);
   const [org, setOrg] = useState<Org | null>(null);
   const [checking, setChecking] = useState(true);
+  const [menuOpen, setMenuOpen] = useState(false);
   const [history, setHistory] = useState<Route[]>([{ screen: "home", params: {} }]);
   const route = history[history.length - 1];
 
@@ -30,6 +63,7 @@ export default function App() {
   const loadMe = useCallback(async () => {
     setChecking(true);
     await loadServerUrl();
+    await resumeGoogleSignIn();
     setServerVersion(v => v + 1);
     if (!API.url || !(await getToken())) { setMe(null); setChecking(false); return; }
     const r = await api<Me>("/v1/me");
@@ -39,18 +73,32 @@ export default function App() {
   }, []);
   useEffect(() => { loadMe(); }, [loadMe]);
 
+  // Sekmeler ve uzman araçları yeni bir yol başlatır ama nereden gelindiği saklanır; geri hep bir önceki yere döner
   const nav = useCallback((screen: string, params: Record<string, string> = {}) => {
-    setHistory(h => (MENU as readonly string[]).includes(screen) ? [{ screen, params }] : [...h, { screen, params }]);
-  }, []);
-
-  // Android hardware back button walks the in-app history before leaving the app.
-  useEffect(() => {
-    const sub = BackHandler.addEventListener("hardwareBackPress", () => {
-      if (history.length > 1) { setHistory(h => h.slice(0, -1)); return true; }
-      return false;
+    setMenuOpen(false);
+    inner.current = null;
+    setHistory(h => {
+      const top = h[h.length - 1];
+      if (top.screen === screen && JSON.stringify(top.params) === JSON.stringify(params)) return h;
+      return [...h, { screen, params }].slice(-30);
     });
+  }, []);
+  // Yeni ekran en üstten başlar (önceki ekranın kaydırması taşınmaz)
+  useEffect(() => { scroller.current?.scrollTo({ y: 0, animated: false }); }, [history.length, route.screen]);
+  /** Geri: önce ekranın kendi adımı, sonra bir önceki ekran, en sonda Bugün. Uygulamadan çıkılacaksa false. */
+  const goBack = useCallback((): boolean => {
+    if (inner.current?.()) return true;
+    if (history.length > 1) { inner.current = null; setHistory(h => h.slice(0, -1)); return true; }
+    if (route.screen !== "home") { inner.current = null; setHistory([{ screen: "home", params: {} }]); return true; }
+    return false;
+  }, [history.length, route.screen]);
+  const setInnerBack = useCallback((fn: (() => boolean) | null) => { inner.current = fn; }, []);
+
+  // Android'in geri tuşu ekrandaki "‹ Geri" ile aynı yolu izler; Bugün'de uygulamadan çıkar
+  useEffect(() => {
+    const sub = BackHandler.addEventListener("hardwareBackPress", () => goBack());
     return () => sub.remove();
-  }, [history.length]);
+  }, [goBack]);
 
   async function logout() {
     await api("/v1/auth/logout", { method: "POST" });
@@ -81,45 +129,70 @@ export default function App() {
   else if (!me || !org) body = <AuthScreen t={t} onSignedIn={loadMe} />;
   else {
     const props = { t, locale, org, nav };
+    const key = JSON.stringify(route.params);   // aynı ekran yeni seçimlerle açılınca baştan kurulur
     const screens: Record<string, React.ReactNode> = {
-      home: <HomeScreen {...props} />, assistant: <AssistantScreen t={t} locale={locale} org={org} />, opportunities: <OpportunitiesScreen {...props} />, market: <MarketScreen {...props} />,
+      home: <TodayScreen locale={locale} org={org} nav={nav} name={(me.user.display_name ?? "").split(" ")[0]} />,
+      discover: <DiscoverScreen key={key} locale={locale} org={org} nav={nav} params={route.params} setBack={setInnerBack} />,
+      list: <MyListScreen locale={locale} org={org} nav={nav} />,
+      supply: <SupplyScreen locale={locale} org={org} nav={nav} />,
+      store: <JourneyStoreScreen key={key} locale={locale} org={org} nav={nav} params={route.params} />,
+      marketing: <MarketingScreen locale={locale} org={org} nav={nav} />,
+      assistant: <AssistantScreen key={key} t={t} locale={locale} org={org} params={route.params} />,
+      research: <HomeScreen {...props} />, opportunities: <OpportunitiesScreen {...props} />, market: <MarketScreen {...props} />,
       competitors: <CompetitorsScreen {...props} />, suppliers: <SuppliersScreen {...props} params={route.params} />,
-      reports: <ReportsScreen {...props} />, store: <StoreScreen {...props} />,
+      reports: <ReportsScreen {...props} />, shopify: <StoreScreen {...props} />,
       notifications: <NotificationsScreen t={t} locale={locale} org={org} />,
       settings: <SettingsScreen t={t} me={me} org={org} locale={locale} onLocale={setLocale} onOrg={setOrg} onLogout={logout} onDeleted={accountDeleted} nav={nav} />,
       billing: <BillingScreen t={t} org={org} />,
       security: <SecurityScreen t={t} locale={locale} onSignedOut={accountDeleted} />,
+      search: <ProductSearchScreen {...props} params={route.params} />,
       product: <ProductScreen {...props} params={route.params} />,
     };
     body = screens[route.screen] ?? screens.home;
   }
 
   const signedIn = !!me && !!org && !!API.url;
+  const tabs = TAB_LABEL[locale];
+  const moreName = (k: string) => k === "list" ? SECTION_COPY[locale].list : k === "assistant" ? SECTION_COPY[locale].ask
+    : k === "research" ? (locale === "tr" ? "Ürün araştır (ayrıntılı)" : "Product research (detailed)") : t[k as keyof typeof t] ?? k;
+  const section = (tabs as Record<string, readonly [string, string]>)[route.screen]?.[1] ?? moreName(route.screen);
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: C.bg }}>
-      <StatusBar style="light" />
+    <View style={{ flex: 1, backgroundColor: C.bg, paddingTop: insets.top, paddingLeft: insets.left, paddingRight: insets.right }}>
+      <StatusBar style={IS_LIGHT ? "dark" : "light"} />
       {signedIn ? (
-        <ScrollView horizontal accessibilityRole="tablist" style={{ flexGrow: 0, borderBottomWidth: 1, borderColor: C.line }}
-          contentContainerStyle={{ gap: 4, padding: 8 }}>
-          {MENU.map(key => {
-            const selected = route.screen === key || (key === "opportunities" && route.screen === "product");
-            return (
-              <Pressable key={key} accessibilityRole="tab" accessibilityState={{ selected }} onPress={() => nav(key)}
-                style={{ minHeight: 48, justifyContent: "center", paddingHorizontal: 12, borderRadius: 10,
-                  backgroundColor: selected ? C.deep : "transparent" }}>
-                <Text style={{ color: selected ? C.gold : C.ink, fontWeight: selected ? "700" : "400",
-                  textDecorationLine: selected ? "underline" : "none" }}>{t[key]}</Text>
-              </Pressable>
-            );
-          })}
-        </ScrollView>
+        <View>
+          <BrandHeader appName={t.appName} section={String(section)}
+            menuLabel={locale === "tr" ? "Daha fazla" : "More"} openLabel={locale === "tr" ? "Uzman araçları ve ayarlar" : "Expert tools and settings"}
+            expanded={menuOpen} onOpen={() => setMenuOpen(true)} />
+          <Modal visible={menuOpen} animationType="slide" presentationStyle="fullScreen" onRequestClose={() => setMenuOpen(false)}>
+            <View style={{flex:1,backgroundColor:C.bg,paddingTop:insets.top,paddingBottom:insets.bottom}}>
+              <View style={{padding:16,borderBottomWidth:1,borderColor:C.line}}>
+                <Pressable accessibilityRole="button" accessibilityLabel={locale === "tr" ? "Menüyü kapat" : "Close menu"} onPress={() => setMenuOpen(false)} style={{minHeight:48,justifyContent:"center"}}>
+                  <Text style={{color:C.gold,fontSize:20,fontWeight:"700"}}>✕ {locale === "tr" ? "Menüyü kapat" : "Close menu"}</Text>
+                </Pressable>
+              </View>
+              <ScrollView contentContainerStyle={{padding:16,paddingBottom:48,gap:8}}>
+                <Text accessibilityRole="header" style={{color:C.ink,fontSize:20,fontWeight:"800"}}>{locale === "tr" ? "Uzman araçları" : "Expert tools"}</Text>
+                <Text style={{color:C.muted,fontSize:14}}>{locale === "tr" ? "Ayrıntılı araştırma ekranları. Günlük işler alttaki sekmelerde." : "Detailed research screens. Everyday work is in the tabs below."}</Text>
+                {MORE.map(key => <Pressable key={key} accessibilityRole="button" accessibilityState={{selected:route.screen === key}} onPress={() => nav(key)}
+                  style={{minHeight:52,padding:14,borderRadius:12,backgroundColor:route.screen === key ? C.deep : C.panel}}>
+                  <Text style={{color:route.screen === key ? C.gold : C.ink,fontSize:18,flexShrink:1}}>{moreName(key)}</Text>
+                </Pressable>)}
+              </ScrollView>
+            </View>
+          </Modal>
+        </View>
       ) : null}
-      <ScrollView contentContainerStyle={{ padding: 16, gap: 12 }}>
-        {signedIn && history.length > 1 ? (
-          <Pressable accessibilityRole="button" onPress={() => setHistory(h => h.slice(0, -1))} style={{ minHeight: 48, justifyContent: "center" }}>
-            <Text style={{ color: C.gold }}>‹ {t.back}</Text>
-          </Pressable>) : null}
-        {org && signedIn ? <P small muted>{org.name}</P> : null}
+      {org && signedIn ? <View style={{flexDirection:"row",alignItems:"center",justifyContent:"space-between",gap:12,minHeight:52,paddingHorizontal:16,
+        borderBottomWidth:1,borderColor:C.line}}>
+        {route.screen !== "home" || history.length > 1 ? <Pressable accessibilityRole="button" accessibilityLabel={t.back} onPress={() => { goBack(); }}
+          style={({pressed})=>({minHeight:44,paddingHorizontal:14,borderRadius:12,borderWidth:2,borderColor:C.gold,justifyContent:"center",flexShrink:0,
+            backgroundColor:pressed?C.pick:"transparent"})}>
+          <Text style={{color:C.gold,fontSize:16,fontWeight:"800"}}>‹ {t.back}</Text>
+        </Pressable> : <View />}
+        <Text numberOfLines={1} accessibilityLabel={`${t.organization}: ${org.name}`} style={{color:C.muted,fontSize:12,flexShrink:1}}>{locale === "tr" ? "İşletme · " : "Workspace · "}{org.name}</Text>
+      </View> : null}
+      <ScrollView ref={scroller} keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 16, paddingBottom: 48, gap: 12 }}>
         {body}
         {API.url && !serverIsBuiltIn() ? (
           <Pressable accessibilityRole="button" onPress={changeServer} style={{ minHeight: 48, justifyContent: "center" }}>
@@ -127,6 +200,16 @@ export default function App() {
           </Pressable>) : null}
         <View style={{ paddingVertical: 12 }}><P small muted>{t.devBuild}</P></View>
       </ScrollView>
-    </SafeAreaView>
+      {signedIn ? <View accessibilityRole="tablist" style={{ flexDirection: "row", borderTopWidth: 1, borderColor: C.line, backgroundColor: C.panel,
+        paddingBottom: Math.max(insets.bottom, 4) }}>
+        {TABS.map(k => { const on = route.screen === k; const [icon, name] = tabs[k];
+          return <Pressable key={k} accessibilityRole="tab" accessibilityLabel={name} accessibilityState={{ selected: on }} onPress={() => nav(k)}
+            style={({ pressed }) => ({ flex: 1, minHeight: 60, alignItems: "center", justifyContent: "center", gap: 2,
+              backgroundColor: pressed ? C.pick : "transparent", borderTopWidth: 3, borderColor: on ? C.gold : "transparent" })}>
+            <Text style={{ fontSize: 20 }}>{icon}</Text>
+            <Text numberOfLines={1} style={{ color: on ? C.gold : C.muted, fontSize: 12, fontWeight: on ? "800" : "600" }}>{name}</Text>
+          </Pressable>; })}
+      </View> : null}
+    </View>
   );
 }
