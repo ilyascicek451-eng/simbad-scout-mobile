@@ -10,6 +10,7 @@ import type { Org } from "../types";
 import { C, Card, H1, Loading, P } from "../ui";
 import { useApi } from "../useApi";
 import { deviceCurrency } from "./Discover";
+import { PageSearch } from "../components/PageSearch";
 
 /** "Bugün" (web ile aynı): tek ana eylem, gerçek havuzlardan bugünün öne çıkanları, listedeki ürünler ve
  *  sıradaki adımları, ilk kez girene "nasıl çalışır". Her kart bir yere götürür. */
@@ -39,6 +40,7 @@ export function TodayScreen({ locale, org, nav, name }: { locale: Locale; org: O
 
   return (
     <View style={{ gap: 14 }}>
+      <PageSearch locale={locale} nav={nav} />
       <View style={{ borderRadius: 24, borderWidth: 2, borderColor: C.gold, backgroundColor: C.panel, padding: 18, gap: 8 }}>
         <Text style={{ color: C.gold, fontWeight: "700" }}>{H.hello(name)}</Text>
         <H1>{H.title}</H1>

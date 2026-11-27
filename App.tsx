@@ -19,16 +19,17 @@ import { BillingScreen } from "./src/screens/Billing";
 import { CompetitorsScreen, HomeScreen, MarketScreen, OpportunitiesScreen, ProductScreen, ReportsScreen, SettingsScreen,
   StoreScreen, SuppliersScreen } from "./src/screens/Main";
 
-import {resumeGoogleSignIn} from "./src/google";
+import {AUTH_WEB_URL, resumeGoogleSignIn} from "./src/google";
 import { TodayScreen } from "./src/screens/Today";
 import { MyListScreen } from "./src/screens/MyList";
 import { JourneyStoreScreen } from "./src/screens/Store";
 import { MarketingScreen, SECTION_COPY, SupplyScreen } from "./src/screens/Sections";
+import { WebShell } from "./src/WebShell";
 
 type Route = { screen: string; params: Record<string, string> };
 // Alttaki 5 sekme (web ile aynı yolculuk) ve "⋯ Daha fazla" altındaki uzman araçları; hepsi geçmişi sıfırlar
 const TABS = ["home", "discover", "supply", "store", "marketing"] as const;
-const MORE = ["list", "assistant", "research", "opportunities", "market", "competitors", "suppliers", "reports", "notifications", "settings"] as const;
+const MORE = ["list", "assistant", "connections", "ads", "research", "opportunities", "market", "competitors", "trends", "taxes", "myResearch", "suppliers", "reports", "notifications", "settings"] as const;
 const MENU = [...TABS, ...MORE] as const;
 const TAB_LABEL = {
   tr: { home: ["🏠", "Bugün"], discover: ["🔍", "Ürün Bul"], supply: ["🏭", "Tedarik"], store: ["🏪", "Mağazam"], marketing: ["📣", "Pazarlama"] },
@@ -55,6 +56,7 @@ function Root() {
   const [me, setMe] = useState<Me | null>(null);
   const [org, setOrg] = useState<Org | null>(null);
   const [checking, setChecking] = useState(true);
+  const [webToken, setWebToken] = useState<string | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [history, setHistory] = useState<Route[]>([{ screen: "home", params: {} }]);
   const route = history[history.length - 1];
@@ -67,7 +69,7 @@ function Root() {
     setServerVersion(v => v + 1);
     if (!API.url || !(await getToken())) { setMe(null); setChecking(false); return; }
     const r = await api<Me>("/v1/me");
-    if (r.ok) { setMe(r.data); setOrg(o => r.data.organizations.find(x => x.id === o?.id) ?? r.data.organizations[0] ?? null); }
+    if (r.ok) { setMe(r.data); setOrg(o => r.data.organizations.find(x => x.id === o?.id) ?? r.data.organizations[0] ?? null); setWebToken(await getToken()); }
     else { if (r.status === 401) await deleteToken(); setMe(null); }
     setChecking(false);
   }, []);
@@ -137,7 +139,7 @@ function Root() {
       supply: <SupplyScreen locale={locale} org={org} nav={nav} />,
       store: <JourneyStoreScreen key={key} locale={locale} org={org} nav={nav} params={route.params} />,
       marketing: <MarketingScreen locale={locale} org={org} nav={nav} />,
-      assistant: <AssistantScreen key={key} t={t} locale={locale} org={org} params={route.params} />,
+      assistant: <AssistantScreen key={key} t={t} locale={locale} org={org} nav={nav} params={route.params} />,
       research: <HomeScreen {...props} />, opportunities: <OpportunitiesScreen {...props} />, market: <MarketScreen {...props} />,
       competitors: <CompetitorsScreen {...props} />, suppliers: <SuppliersScreen {...props} params={route.params} />,
       reports: <ReportsScreen {...props} />, shopify: <StoreScreen {...props} />,
@@ -147,11 +149,24 @@ function Root() {
       security: <SecurityScreen t={t} locale={locale} onSignedOut={accountDeleted} />,
       search: <ProductSearchScreen {...props} params={route.params} />,
       product: <ProductScreen {...props} params={route.params} />,
+      connections: <WebTool locale={locale} path="/connections" icon="🔗" title="Connections" />,
+      ads: <WebTool locale={locale} path="/ads" icon="📢" title="My ads" />,
+      storeWizard: <WebTool locale={locale} path="/store/wizard" icon="🪄" title="Store Wizard" />,
+      ebay: <WebTool locale={locale} path="/store/ebay" icon="📦" title="eBay" />,
+      trends: <WebTool locale={locale} path="/trends" icon="📈" title="Trends" />,
+      taxes: <WebTool locale={locale} path="/taxes" icon="🧾" title="VAT" />,
+      myResearch: <WebTool locale={locale} path="/my-research" icon="🗂️" title="My research" />,
     };
     body = screens[route.screen] ?? screens.home;
   }
 
   const signedIn = !!me && !!org && !!API.url;
+  // Signed in: the app shows the website itself, so both are always the same version (owner, 28 Nov).
+  if (signedIn && webToken && serverIsBuiltIn()) return (
+    <View style={{ flex: 1, backgroundColor: C.bg, paddingTop: insets.top, paddingBottom: insets.bottom, paddingLeft: insets.left, paddingRight: insets.right }}>
+      <StatusBar style={IS_LIGHT ? "dark" : "light"} />
+      <WebShell token={webToken} onSignedOut={() => { setWebToken(null); void logout(); }} />
+    </View>);
   const tabs = TAB_LABEL[locale];
   const moreName = (k: string) => k === "list" ? SECTION_COPY[locale].list : k === "assistant" ? SECTION_COPY[locale].ask
     : k === "research" ? (locale === "tr" ? "Ürün araştır (ayrıntılı)" : "Product research (detailed)") : t[k as keyof typeof t] ?? k;
@@ -212,4 +227,13 @@ function Root() {
       </View> : null}
     </View>
   );
+}
+
+function WebTool({ locale, path, icon, title }: { locale: Locale; path: string; icon: string; title: string }) {
+  return <View style={{ gap: 12 }}><Text accessibilityRole="header" style={{ color: C.ink, fontSize: 28, fontWeight: "800" }}>{icon} {title}</Text>
+    <P muted>{locale === "tr" ? "Bu araç güvenli uygulama içi tarayıcıda açılır; dönüşte kaldığınız yer korunur." : "This tool opens in the secure in-app browser; your place is kept when you return."}</P>
+    <Pressable accessibilityRole="button" onPress={() => void import("expo-web-browser").then(x => x.openBrowserAsync(`${AUTH_WEB_URL}${path}`))}
+      style={{ minHeight: 54, borderRadius: 14, backgroundColor: C.gold, alignItems: "center", justifyContent: "center" }}>
+      <Text style={{ color: C.onGold, fontWeight: "800" }}>{locale === "tr" ? "Aç" : "Open"} ›</Text>
+    </Pressable></View>;
 }

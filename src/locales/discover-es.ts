@@ -127,6 +127,7 @@ export const es: Partial<DiscoverText> = {
     over_budget: `El coste de suministro (${m(Number(r.cost))}) está fuera de tu presupuesto.`,
     slow_shipping: `Una entrega larga (${r.days} días) aumenta las quejas y las devoluciones.`,
     sample_first: "Pide una muestra para comprobar la calidad antes de vender.",
+    demand_unverified: "Demanda sin verificar: no hay vídeos relacionados en los últimos 30 días. Prueba en pequeño antes de gastar en stock o anuncios.",
   } as Record<string, string>)[r.code] ?? r.code,
   note: (fx: string) => `Son estimaciones a partir del precio de mercado, el coste de suministro y un supuesto de gasto en publicidad. Tipo de cambio: ${fx}.`,
   noSources: "No hay ninguna fuente de datos conectada", noSourcesHelp: "Hace falta conectar al menos una fuente (eBay, CJ, YouTube). Lo hace el propietario de la cuenta en [[Ajustes|/settings]].",

@@ -31,7 +31,8 @@ export function JourneyStoreScreen({ locale, org, nav, params }: { locale: Local
   return (
     <View style={{ gap: 12 }}>
       <H1>🏪 {t.store}</H1>
-      <Button title={"🧙 " + ({ tr: "Mağaza Sihirbazı", en: "Store Wizard", de: "Shop-Assistent", es: "Asistente de tienda", fr: "Assistant de boutique", pt: "Assistente da loja", it: "Assistente del negozio" } as Record<Locale, string>)[locale]} onPress={() => void Linking.openURL(`${AUTH_WEB_URL}/store/wizard`)} />
+      <Button title={"🧙 " + ({ tr: "Mağaza Sihirbazı", en: "Store Wizard", de: "Shop-Assistent", es: "Asistente de tienda", fr: "Assistant de boutique", pt: "Assistente da loja", it: "Assistente del negozio" } as Record<Locale, string>)[locale]} onPress={() => nav("storeWizard")} />
+      <Button variant="secondary" title="📦 eBay" onPress={() => nav("ebay")} />
       <P muted>{S.lead}</P>
       {product ? <View style={{ gap: 10, borderRadius: 16, borderWidth: 2, borderColor: C.gold, backgroundColor: C.panel, padding: 14 }}>
         <Text accessibilityRole="header" style={{ color: C.ink, fontSize: 18, fontWeight: "800" }}>✅ {S.prepTitle(product)}</Text>

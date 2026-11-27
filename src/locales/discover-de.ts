@@ -127,6 +127,7 @@ export const de: Partial<DiscoverText> = {
     over_budget: `Die Beschaffungskosten (${m(Number(r.cost))}) liegen außerhalb deines Budgets.`,
     slow_shipping: `Lange Lieferzeit (${r.days} Tage) führt zu mehr Beschwerden und Retouren.`,
     sample_first: "Bestelle ein Muster, um vor dem Verkauf die Qualität zu prüfen.",
+    demand_unverified: "Nachfrage nicht belegt: keine passenden Videos in den letzten 30 Tagen. Erst klein testen, bevor du Geld für Ware oder Werbung ausgibst.",
   } as Record<string, string>)[r.code] ?? r.code,
   note: (fx: string) => `Das sind Schätzungen aus Marktpreis, Beschaffungskosten und einer Annahme zu Werbekosten. Kurs: ${fx}.`,
   noSources: "Keine Datenquelle verbunden", noSourcesHelp: "Mindestens eine Quelle (eBay, CJ, YouTube) muss verbunden sein. Das erledigt der Kontoinhaber unter [[Einstellungen|/settings]].",

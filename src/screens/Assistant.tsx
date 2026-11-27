@@ -7,6 +7,8 @@ import { Alert, Badge, Button, Card, Field, H1, Loading, P, s, toneFor } from ".
 import { useApi } from "../useApi";
 import { splitBlocks } from "../rich-text";
 import { Text } from "react-native";
+import { allPages, normalize } from "../page-catalog";
+import { PageCards } from "../components/PageSearch";
 
 /** Cevaptaki **kalın**, numaralı ve madde işaretli satırlar okunur biçimde (web ile aynı kural). */
 function Rich({ text }: { text: string }) {
@@ -31,7 +33,7 @@ const EXAMPLES: Record<"tr" | "en", string[]> & Partial<Record<Locale, string[]>
 
 /** Spec §18 assistant. Same API as the web; voice input can later post transcripts with input_mode "voice". */
 /** ``params.ask``: başka bir ekrandan (ürün sayfası, Mağazam) hazır gelen soru; kutuya yazılır, kullanıcı gönderir. */
-export function AssistantScreen({ t, locale, org, params = {} }: { t: Dict; locale: Locale; org: Org; params?: Record<string, string> }) {
+export function AssistantScreen({ t, locale, org, nav, params = {} }: { t: Dict; locale: Locale; org: Org; nav: (screen: string, params?: Record<string, string>) => void; params?: Record<string, string> }) {
   const path = `/v1/orgs/${seg(org.id)}/assistant/messages`;
   const { result, reload } = useApi<Msg[]>(`${path}?limit=40`, { keep: true });
   const [message, setMessage] = useState((params.ask ?? "").slice(0, 1000));
@@ -63,7 +65,9 @@ export function AssistantScreen({ t, locale, org, params = {} }: { t: Dict; loca
       {!result ? <Loading text={t.loading} /> : !result.ok ? <Alert text={t.apiDown} /> : result.data.length === 0
         ? <P muted>{t.asEmpty}</P> : result.data.map(m => (
           <Card key={m.id} title={m.role === "user" ? t.asYou : t.asBot}>
-            {m.role === "assistant" ? <Rich text={m.content} /> : <P>{m.content}</P>}
+            {m.role === "assistant" ? <><Rich text={m.content} /><PageCards nav={nav} pages={allPages(locale).filter(p => {
+              const body = normalize(m.content); const name = normalize(p.name); return name.length > 2 && body.includes(name);
+            })} /></> : <P>{m.content}</P>}
             {m.role === "assistant" && m.data?.job
               ? <View style={s.row}><Badge tone={toneFor(m.data.job.status)} text={label(locale, m.data.job.status)} /></View> : null}
           </Card>))}

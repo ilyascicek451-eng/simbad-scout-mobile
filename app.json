@@ -3,13 +3,13 @@
     "name": "SİMBAD SCOUT",
     "slug": "simbad-scout",
     "scheme": "simbadscout",
-    "version": "0.8.0",
-    "orientation": "portrait",
+    "version": "0.9.0",
+    "orientation": "default",
     "userInterfaceStyle": "automatic",
     "backgroundColor": "#0A1633",
     "android": {
       "package": "com.simbadscout",
-      "versionCode": 315,
+      "versionCode": 317,
       "allowBackup": false,
       "blockedPermissions": [
         "android.permission.RECORD_AUDIO",
@@ -18,7 +18,8 @@
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#0A1633"
-      }
+      },
+      "edgeToEdgeEnabled": true
     },
     "plugins": [
       "expo-secure-store",

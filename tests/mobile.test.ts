@@ -5,6 +5,8 @@ import { DICTIONARIES, label } from "../src/i18n.ts";
 import { resolveApiUrl } from "../src/config.ts";
 import { PHOTO_BASE64_LIMIT, preparePhoto } from "../src/photo.ts";
 import { rivalsUrl, searchQueryFor } from "../src/links.ts";
+import { searchPages } from "../src/page-catalog.ts";
+import { draftSuggestion, ebayReasonText, EBAY_REASON_KEYS, statusSuggestion } from "../src/store-actions.ts";
 
 const SEARCH_PROOF = [
   ["kedi tırmalama tahtası", "cat scratcher", "Katzenkratzbrett"], ["kadın spor tayt", "women's sports leggings", "Damen Sportleggings"],
@@ -151,4 +153,30 @@ test("Android navigation matches the web journey sections in every language", as
   }
   assert.match(sections, /suppliers\/cj/);
   assert.match(sections, /ads\/meta/);
+});
+
+test("page catalogue is typo tolerant and keeps native destinations", () => {
+  assert.equal(searchPages("Bağlamtılar", "tr")[0]?.screen, "connections");
+  assert.equal(searchPages("magzam", "tr")[0]?.screen, "store");
+  assert.equal(searchPages("competidores", "es")[0]?.href, "/competitors");
+});
+
+test("store suggestions use the approved API bodies", () => {
+  assert.deepEqual(statusSuggestion("gid://product/1", true), { kind: "set_status", store_product_id: "gid://product/1", status: "ACTIVE" });
+  assert.deepEqual(statusSuggestion("2", false), { kind: "set_status", store_product_id: "2", status: "DRAFT" });
+  assert.deepEqual(draftSuggestion("  Lamp  ", "12.50", "GBP", "  Warm light "),
+    { kind: "create_draft", title: "Lamp", description: "Warm light", price: "12.50", currency: "GBP" });
+});
+
+test("every eBay exclusion reason has readable Turkish and English text", () => {
+  for (const reason of EBAY_REASON_KEYS) {
+    assert.ok(ebayReasonText(reason, "tr").length > 12);
+    assert.ok(ebayReasonText(reason, "en").length > 12);
+  }
+});
+
+test("all seven mobile dictionaries expose exactly the same keys", () => {
+  const expected = Object.keys(DICTIONARIES.tr).sort();
+  for (const locale of ["tr", "en", "es", "de", "fr", "pt", "it"] as const)
+    assert.deepEqual(Object.keys(DICTIONARIES[locale]).sort(), expected);
 });
