@@ -3,25 +3,64 @@ import { ActivityIndicator, BackHandler, Linking, Pressable, Text, View } from "
 import { WebView, type WebViewNavigation } from "react-native-webview";
 import { api } from "./api";
 import { AUTH_WEB_URL } from "./google";
+import type { Dict } from "./i18n";
+import { webLinkAction, webSessionEnded } from "./web-links";
+import { DeviceReader, type DeviceReaderHandle } from "./DeviceReader";
+import { CAPABILITY_SCRIPT, acceptable, failure, parseReadRequest, replyScript, type PageReply } from "./device-reader";
 import { C } from "./ui";
+import * as Notifications from "expo-notifications";
+import { registerPushDevice } from "./push";
 
 /** The signed-in app is the website itself (owner, 28 Nov: "web and app must be the same version"). The native part
  *  only signs in (email or Google via the system browser) and hands the session to the WebView once.
  *  Links to other sites open in the phone's browser; signing out returns to the native sign-in screen. */
-export function WebShell({ onSignedOut }: { onSignedOut: () => void }) {
+export function WebShell({ onSignedOut, t }: { onSignedOut: () => void; t: Dict }) {
   const ref = useRef<WebView>(null);
-  const [failed, setFailed] = useState(false);
+  // "offline" (no network) and "busy" (server error) get different plain sentences (audit 28 Nov).
+  const [failed, setFailed] = useState<false | "offline" | "busy">(false);
   // One-time, 2-minute code from the API (issue #147): the session token never travels in a URL or a form.
   const [code, setCode] = useState<string | null>(null);
   const getCode = useCallback(async () => {
     const r = await api<{ code: string }>("/v1/auth/mobile-handoff", { method: "POST" });
     if (r.ok) setCode(r.data.code);
     else if (r.status === 401) onSignedOut();
-    else setFailed(true);
+    else setFailed(r.status === 0 ? "offline" : "busy");
   }, [onSignedOut]);
   useEffect(() => { void getCode(); }, [getCode]);
   const [canBack, setCanBack] = useState(false);
-  const host = new URL(AUTH_WEB_URL).host;
+  // Device-side reading: the web app (our own origin only) asks for one public marketplace page at a time; a
+  // hidden, cookie-less WebView reads it with the user's own connection and the reduced page goes back to the web app.
+  const reader = useRef<DeviceReaderHandle>(null);
+  const pageUrl = useRef<string>("");
+  const sendReply = useCallback((reply: PageReply) => { ref.current?.injectJavaScript(replyScript(reply)); }, []);
+  const onWebMessage = useCallback((event: { nativeEvent: { data: string; url?: string } }) => {
+    const request = parseReadRequest(event.nativeEvent.data);
+    if (!request) return;
+    const from = event.nativeEvent.url || pageUrl.current;
+    if (!acceptable(request, from, AUTH_WEB_URL) || !reader.current?.read(request)) sendReply(failure(request.id, "refused"));
+  }, [sendReply]);
+  // Signing out on the web (Settings → Sign out) signs the app out too (audit M2); only once per sign-out.
+  const ended = useRef(false);
+  const signOut = useCallback(() => { if (!ended.current) { ended.current = true; onSignedOut(); } }, [onSignedOut]);
+  const onNavState = useCallback((s: WebViewNavigation) => {
+    setCanBack(s.canGoBack);
+    pageUrl.current = s.url;
+    if (webSessionEnded(s.url, AUTH_WEB_URL)) signOut();
+  }, [signOut]);
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    if (!ready) return;
+    void registerPushDevice();
+    const sub = Notifications.addNotificationResponseReceivedListener(() => {
+      Notifications.clearLastNotificationResponse();
+      ref.current?.injectJavaScript('window.location.assign("/notifications"); true;');
+    });
+    if (Notifications.getLastNotificationResponse()) {
+      Notifications.clearLastNotificationResponse();
+      ref.current?.injectJavaScript('window.location.assign("/notifications"); true;');
+    }
+    return () => sub.remove();
+  }, [ready]);
 
   useEffect(() => {
     const sub = BackHandler.addEventListener("hardwareBackPress", () => {
@@ -32,30 +71,37 @@ export function WebShell({ onSignedOut }: { onSignedOut: () => void }) {
   }, [canBack]);
 
   const onRequest = useCallback((req: { url: string }) => {
-    let url: URL;
-    try { url = new URL(req.url); } catch { return false; }
-    if (url.protocol === "about:" || url.protocol === "data:") return true;
-    if (url.host !== host) { void Linking.openURL(req.url); return false; }
-    if (url.pathname === "/login" || url.pathname === "/register") { onSignedOut(); return false; }
-    return true;
-  }, [host, onSignedOut]);
+    const action = webLinkAction(req.url, AUTH_WEB_URL);
+    if (action === "signed_out") { signOut(); return false; }
+    if (action === "external") { Linking.openURL(req.url).catch(() => undefined); return false; }
+    return action === "load";
+  }, [signOut]);
 
   if (failed) return <View style={{ flex: 1, alignItems: "center", justifyContent: "center", gap: 16, padding: 24, backgroundColor: C.bg }}>
-    <Text style={{ color: C.ink, fontSize: 18, textAlign: "center" }}>İnternet bağlantısı yok gibi. / No connection.</Text>
+    <Text style={{ color: C.ink, fontSize: 18, textAlign: "center" }}>{failed === "offline" ? t.ws_offline : t.ws_busy}</Text>
     <Pressable accessibilityRole="button" onPress={() => { setFailed(false); setCode(null); void getCode(); }}
       style={{ minHeight: 52, paddingHorizontal: 24, borderRadius: 14, backgroundColor: C.gold, justifyContent: "center" }}>
-      <Text style={{ color: C.onGold, fontWeight: "800" }}>↻ Tekrar dene / Retry</Text>
+      <Text style={{ color: C.onGold, fontWeight: "800" }}>↻ {t.retry}</Text>
     </Pressable>
   </View>;
 
   if (!code) return <View style={{ flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: C.bg }}><ActivityIndicator color={C.gold} size="large" /></View>;
 
-  return <WebView ref={ref} style={{ flex: 1, backgroundColor: C.bg }}
+  return <View style={{ flex: 1, backgroundColor: C.bg }}>
+    <DeviceReader ref={reader} onReply={sendReply} />
+    <WebView ref={ref} style={{ flex: 1, backgroundColor: C.bg }}
+    injectedJavaScriptBeforeContentLoaded={CAPABILITY_SCRIPT} onMessage={onWebMessage}
     source={{ uri: `${AUTH_WEB_URL}/auth/mobile/session?code=${encodeURIComponent(code)}`, headers: { "X-Simbad-App-Handoff": "1" } }}
     onShouldStartLoadWithRequest={onRequest}
-    onNavigationStateChange={(s: WebViewNavigation) => setCanBack(s.canGoBack)}
-    onError={() => setFailed(true)}
+    onNavigationStateChange={onNavState}
+    onLoadEnd={e => {
+      const url = new URL(e.nativeEvent.url);
+      if (url.origin === new URL(AUTH_WEB_URL).origin && !url.pathname.startsWith("/auth/") && url.pathname !== "/login") setReady(true);
+    }}
+    onError={() => setFailed("offline")}
+    onHttpError={e => { if (e.nativeEvent.statusCode >= 500 && e.nativeEvent.url.startsWith(AUTH_WEB_URL)) setFailed("busy"); }}
     startInLoadingState renderLoading={() => <View style={{ flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: C.bg }}><ActivityIndicator color={C.gold} size="large" /></View>}
     sharedCookiesEnabled domStorageEnabled allowsBackForwardNavigationGestures
-    setSupportMultipleWindows={false} />;
+    setSupportMultipleWindows={false} />
+  </View>;
 }

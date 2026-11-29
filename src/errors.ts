@@ -1,12 +1,12 @@
 import type { Dict } from "./i18n";
 
-/** Plain-language message for an API status code (code kept in brackets for support). Same rules as the web. */
+/** Plain-language message for an API status code. No status codes on screen (audit 28 Nov: owner rule). */
 export function friendlyError(t: Dict, status: number): string {
   const text = status === 0 ? t.apiDown
     : status === 400 ? t.er_400 : status === 401 ? t.er_401 : status === 403 ? t.er_403 : status === 404 ? t.er_404
     : status === 409 ? t.er_409 : status === 413 ? t.er_413 : status === 422 ? t.er_422 : status === 429 ? t.er_429
     : status >= 500 ? t.er_5xx : t.apiDown;
-  return status ? `${text} (HTTP ${status})` : text;
+  return text;
 }
 
 type JobLike = { status: string; error_code?: string | null; result: { sources?: { outcome: string }[]; observations?: number } | null };

@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { View } from "react-native";
 import { api, seg } from "../api";
 import { friendlyError } from "../errors";
-import { fill, type Dict } from "../i18n";
+import { fill, DICTIONARIES, type Dict, type Locale } from "../i18n";
 import type { Org } from "../types";
 import { Alert, Badge, Button, Card, Field, H1, Loading, P, s } from "../ui";
 import { useApi } from "../useApi";
@@ -59,6 +59,12 @@ export function BillingScreen({ t, org }: { t: Dict; org: Org }) {
   }
 
   if (!current.result || !plans.result) return <Loading text={t.loading} />;
+  if (plans.result.status === 404) {
+    const soon: Record<Locale, string> = { tr: "Yakında", en: "Coming soon", es: "Próximamente", de: "Demnächst",
+      fr: "Bientôt", pt: "Em breve", it: "In arrivo" };
+    const language = (Object.keys(DICTIONARIES) as Locale[]).find(key => DICTIONARIES[key] === t) ?? "en";
+    return <Card title={t.billing}><P>{soon[language]}</P></Card>;
+  }
   if (!current.result.ok || !plans.result.ok) return <Alert text={t.apiDown} />;
   const sub = current.result.data.subscription;
   const testMode = plans.result.data.test_mode;

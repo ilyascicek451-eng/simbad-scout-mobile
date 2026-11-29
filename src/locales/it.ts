@@ -2,6 +2,7 @@ import type { Dict } from "../i18n";
 
 // Missing keys fall back to English. Keep every {placeholder} and [[link|path]] as in English.
 export const it: Partial<Dict> = {
+  ws_offline: "Sembra che tu sia offline. Controlla la connessione e riprova.", ws_busy: "Scout è occupato in questo momento. Riprova tra un minuto.",
   tagline: "Analisi delle opportunità di mercato con l’IA",
   home: "Home",
   discover: "Trova prodotti",
@@ -157,7 +158,7 @@ export const it: Partial<Dict> = {
   fontHint: "La dimensione del testo segue l’impostazione dei caratteri di Android.",
   deleteWarning: "Il tuo account e tutti i dati delle attività di cui sei l’unico membro verranno eliminati definitivamente. L’operazione non si può annullare.",
   transferFirst: "Sei l’unico titolare di un’attività condivisa. Prima trasferisci la titolarità.",
-  exportHint: "Puoi scaricare i tuoi dati da [[Impostazioni nell’app web|web:/settings?open=privacy#privacy]].",
+  exportHint: "Puoi scaricare i tuoi dati da [[Impostazioni nell’app web|web:/settings/privacy]].",
   asRefresh: "Aggiorna",
   sec_intro: "Sessioni attive, cambio password e attività recente dell’account.",
   sec_open: "Apri sicurezza",

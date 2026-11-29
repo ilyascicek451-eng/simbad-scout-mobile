@@ -65,7 +65,7 @@ export function SupplyScreen({ locale, org, nav }: { locale: Locale; org: Org; n
       <Text accessibilityRole="header" style={{ color: C.ink, fontSize: 18, fontWeight: "800" }}>{x.tools}</Text>
       <Tool icon="⚖️" title={x.suppliers} hint={x.suppliersHint} onPress={() => nav("suppliers")} />
       <Tool icon="📦" title={x.orders} hint={x.ordersHint} onPress={web("/store/orders")} />
-      <Tool icon="🔎" title={x.stock} hint={x.stockHint} onPress={web("/store?watch=1#watch")} />
+      <Tool icon="🔎" title={x.stock} hint={x.stockHint} onPress={web("/store/watch?watch=1")} />
     </View>
   </Hub>;
 }
@@ -80,7 +80,7 @@ export function MarketingScreen({ locale, org, nav: _nav }: { locale: Locale; or
     <View style={{ gap: 10 }}>
       <Text accessibilityRole="header" style={{ color: C.ink, fontSize: 18, fontWeight: "800" }}>{x.tools}</Text>
       <Tool icon="📊" title={x.ads} hint={x.adsHint} onPress={web("/ads")} />
-      <Tool icon="🎬" title={x.studio} hint={x.studioHint} onPress={web("/ads?tab=write#studio")} />
+      <Tool icon="🎬" title={x.studio} hint={x.studioHint} onPress={web("/ads/studio")} />
       <Tool icon="🗓️" title={x.social} hint={x.socialHint} onPress={web("/marketing")} />
     </View>
   </Hub>;

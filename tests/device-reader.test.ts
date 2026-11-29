@@ -1,0 +1,169 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import {
+  CAPABILITY_SCRIPT, HOST_INTERVAL_MS, MAX_HTML_CHARS, MAX_QUEUED, ReadQueue, acceptable, extractionScript, failure,
+  looksBlocked, navigationAllowed, parseExtracted, parseReadRequest, replyFor, replyScript, safeLiteral,
+} from "../src/device-reader.ts";
+
+const APP = "https://scout.example.com";
+const msg = (over: Record<string, unknown> = {}) => JSON.stringify({ type: "scout.device.read", id: "t1",
+  url: "https://www.trendyol.com/sr?q=yoga+mat", cards: ".p-card-wrppr", domain: "trendyol.com", ...over });
+const req = (over: Record<string, unknown> = {}) => parseReadRequest(msg(over))!;
+
+test("only a well-formed read request is parsed", () => {
+  assert.deepEqual(parseReadRequest(msg()), { id: "t1", url: "https://www.trendyol.com/sr?q=yoga+mat", cards: ".p-card-wrppr", domain: "trendyol.com" });
+  assert.equal(parseReadRequest("not json"), null);
+  assert.equal(parseReadRequest(msg({ type: "something.else" })), null);
+  assert.equal(parseReadRequest(msg({ id: "a b<script>" })), null);
+  assert.equal(parseReadRequest(msg({ url: 5 })), null);
+  assert.equal(parseReadRequest(msg({ domain: undefined })), null);
+  assert.equal(parseReadRequest(JSON.stringify([1])), null);
+  assert.equal(parseReadRequest({ type: "scout.device.read" }), null);
+  assert.equal(parseReadRequest(msg({ cards: 7 }))!.cards, "");
+  assert.equal(parseReadRequest(msg({ domain: "Trendyol.COM" }))!.domain, "trendyol.com");
+});
+
+test("a request is served only for Scout's own page and a public https page of the named site", () => {
+  assert.equal(acceptable(req(), `${APP}/find/abc`, APP), true);
+  assert.equal(acceptable(req({ url: "https://trendyol.com/sr?q=x" }), `${APP}/find`, APP), true);
+  assert.equal(acceptable(req(), "https://evil.example/find/abc", APP), false);              // another page asked
+  assert.equal(acceptable(req(), "http://scout.example.com/find", APP), false);
+  assert.equal(acceptable(req(), "", APP), false);
+  assert.equal(acceptable(req({ url: "http://www.trendyol.com/sr?q=x" }), `${APP}/find`, APP), false);
+  assert.equal(acceptable(req({ url: "https://www.hepsiburada.com/ara?q=x" }), `${APP}/find`, APP), false);
+  assert.equal(acceptable(req({ url: "https://trendyol.com.evil.com/sr" }), `${APP}/find`, APP), false);
+  assert.equal(acceptable(req({ url: "https://eviltrendyol.com/sr" }), `${APP}/find`, APP), false);
+  assert.equal(acceptable(req({ url: "https://user:pw@www.trendyol.com/sr" }), `${APP}/find`, APP), false);
+  assert.equal(acceptable(req({ url: "https://www.trendyol.com:8443/sr" }), `${APP}/find`, APP), false);
+  assert.equal(acceptable(req({ url: "file:///etc/passwd", domain: "etc" }), `${APP}/find`, APP), false);
+  assert.equal(acceptable(req({ url: "https://10.0.0.1/x", domain: "10.0.0.1" }), `${APP}/find`, APP), false);
+  assert.equal(acceptable(req({ url: "https://localhost/x", domain: "localhost" }), `${APP}/find`, APP), false);
+  assert.equal(acceptable(req({ url: "https://com/x", domain: "com" }), `${APP}/find`, APP), false);
+});
+
+test("the hidden page may only stay on the task's site", () => {
+  assert.equal(navigationAllowed("https://www.trendyol.com/sr?q=x&pi=2", "trendyol.com"), true);
+  assert.equal(navigationAllowed("about:blank", "trendyol.com"), true);
+  assert.equal(navigationAllowed("https://accounts.google.com/", "trendyol.com"), false);
+  assert.equal(navigationAllowed("intent://x#Intent;end", "trendyol.com"), false);
+  assert.equal(navigationAllowed("market://details?id=x", "trendyol.com"), false);
+  assert.equal(navigationAllowed("http://www.trendyol.com/", "trendyol.com"), false);
+  assert.equal(navigationAllowed("javascript:alert(1)", "trendyol.com"), false);
+});
+
+test("one page at a time, a short queue, and three seconds between pages of one site", () => {
+  let now = 1000;
+  const q = new ReadQueue(() => now);
+  assert.equal(q.next(), null);
+  assert.equal(q.offer(req({ id: "a" })), true);
+  const first = q.next();
+  assert.ok(first && "request" in first && first.request.id === "a");
+  assert.equal(q.offer(req({ id: "a" })), false);                          // already running
+  for (const id of ["b", "c", "d"]) assert.equal(q.offer(req({ id })), true);
+  assert.equal(q.size, MAX_QUEUED);
+  assert.equal(q.offer(req({ id: "e" })), false);                          // full
+  assert.equal(q.offer(req({ id: "c" })), false);                          // duplicate
+  assert.equal(q.next(), null);                                            // "a" still running
+  q.finish("wrong-id");
+  assert.equal(q.current?.id, "a");
+  now += 500;
+  q.finish("a");
+  assert.deepEqual(q.next(), { waitMs: HOST_INTERVAL_MS });                // same site: wait
+  assert.equal(q.offer(req({ id: "h", url: "https://www.hepsiburada.com/ara?q=x", domain: "hepsiburada.com" })), false);
+  now += HOST_INTERVAL_MS - 1;
+  assert.deepEqual(q.next(), { waitMs: 1 });
+  now += 1;
+  const second = q.next();
+  assert.ok(second && "request" in second && second.request.id === "b");
+  q.finish("b");
+  assert.equal(q.offer(req({ id: "h", url: "https://www.hepsiburada.com/ara?q=x", domain: "hepsiburada.com" })), true);
+  const other = q.next();                                                  // another site need not wait
+  assert.ok(other && "request" in other && other.request.id === "h");
+  assert.deepEqual(q.clear().sort(), ["c", "d", "h"]);
+  assert.equal(q.current, null);
+});
+
+test("the injected script cannot be broken out of by the selector", () => {
+  const nasty = `a"]'); alert(1); // \`\${x}\` </script><script>alert(2)</script>  `;
+  const script = extractionScript(nasty);
+  assert.ok(!script.includes("</script><script>alert(2)"));
+  assert.ok(!script.includes("`${x}`"));
+  assert.ok(!script.includes(" "));
+  assert.ok(script.includes(safeLiteral(nasty)));
+  assert.equal(JSON.parse(safeLiteral(nasty)), nasty);                     // still the same selector text
+  assert.doesNotThrow(() => new Function("window", "document", "location", "setTimeout", script));
+  assert.ok(script.trim().endsWith("true;"));
+  for (const needle of ["application/ld+json", "__NEXT_DATA__", "scout.device.extracted", "removeAttribute(\"value\")", "password"])
+    assert.ok(script.includes(needle), needle);
+  assert.equal(CAPABILITY_SCRIPT, "window.__SCOUT_DEVICE_READER__ = 1; true;");
+});
+
+test("the script keeps cards and structured data and drops forms and account areas", () => {
+  // A very small DOM stand-in: enough to run the script's own logic end to end.
+  const posted: string[] = [];
+  const removed: string[] = [];
+  const el = (outer: string, kids: any[] = []) => ({ outerHTML: outer, innerHTML: outer, parentNode: null as any,
+    cloneNode() { return el(outer, kids); },
+    querySelectorAll(sel: string) {
+      if (sel.startsWith("[value]")) return [];
+      return kids.map(k => { k.parentNode = { removeChild: (x: any) => removed.push(x.outerHTML) }; return k; });
+    }, removeAttribute() {} });
+  const card = el('<div class="p-card-wrppr"><a href="/p/1">Yoga Mat</a><span>199 TL</span></div>', [el('<form><input value="secret"></form>')]);
+  const scripts = [
+    { getAttribute: (n: string) => (n === "type" ? "application/ld+json" : null), id: "", textContent: '{"@type":"Product","name":"Yoga Mat"}' },
+    { getAttribute: () => null, id: "", textContent: "window.__SEARCH_STATE__ = {\"a\":1}" },
+    { getAttribute: () => null, id: "", textContent: "var tracking = 1" },
+  ];
+  const document = { title: 'Yoga "Mat"', body: el("<body>whole body</body>"),
+    querySelectorAll(sel: string) { return sel === "script" ? scripts : sel === ".p-card-wrppr" ? [card] : []; } };
+  const window: any = { ReactNativeWebView: { postMessage: (m: string) => posted.push(m) }, scrollTo() {} };
+  new Function("window", "document", "location", "setTimeout", extractionScript(".p-card-wrppr"))(
+    window, document, { href: "https://www.trendyol.com/sr?q=yoga" }, (fn: () => void) => fn());
+  assert.equal(posted.length, 1);
+  const page = parseExtracted(posted[0])!;
+  assert.equal(page.url, "https://www.trendyol.com/sr?q=yoga");
+  assert.ok(page.html.includes('<script type="application/ld+json">{"@type":"Product"'));
+  assert.ok(page.html.includes("window.__SEARCH_STATE__"));
+  assert.ok(!page.html.includes("var tracking"));
+  assert.ok(page.html.includes("p-card-wrppr") && !page.html.includes("whole body"));
+  assert.ok(page.html.includes("<title>Yoga &quot;Mat&quot;</title>"));
+  assert.deepEqual(removed, ['<form><input value="secret"></form>']);
+  new Function("window", "document", "location", "setTimeout", extractionScript(".p-card-wrppr"))(
+    window, document, { href: "x" }, (fn: () => void) => fn());
+  assert.equal(posted.length, 1);                                          // runs once per page
+});
+
+test("replies: reduced page, robot wall, left the site, nothing readable", () => {
+  const html = "<html><body>" + "<div class='card'>Yoga Mat 199 TL</div>".repeat(20) + "</body></html>";
+  const ok = replyFor(req(), { html, url: "https://www.trendyol.com/sr?q=yoga+mat&pi=1", title: "yoga mat" });
+  assert.deepEqual(ok, { type: "scout.device.page", id: "t1", ok: true, url: "https://www.trendyol.com/sr?q=yoga+mat&pi=1", html });
+  assert.deepEqual(replyFor(req(), { html, url: "https://login.example.com/", title: "x" }), failure("t1", "refused"));
+  assert.deepEqual(replyFor(req(), { html, url: "https://www.trendyol.com/x", title: "Güvenlik Doğrulaması" }), failure("t1", "blocked"));
+  assert.deepEqual(replyFor(req(), { html: "<html></html>", url: "https://www.trendyol.com/x", title: "" }), failure("t1", "failed"));
+  const big = replyFor(req(), { html: "x".repeat(MAX_HTML_CHARS + 50), url: "https://www.trendyol.com/x", title: "" });
+  assert.ok(big.ok && big.html.length === MAX_HTML_CHARS);
+  assert.deepEqual(failure("z", "timeout"), { type: "scout.device.page", id: "z", ok: false, reason: "timeout" });
+  assert.equal(parseExtracted("{}"), null);
+  assert.equal(parseExtracted(JSON.stringify({ type: "scout.device.extracted", html: 1, url: "x" })), null);
+});
+
+test("robot walls are recognised by title, or by text on a nearly empty page", () => {
+  assert.equal(looksBlocked("Robot Check", "<html>" + "x".repeat(9000)), true);
+  assert.equal(looksBlocked("Just a moment...", ""), true);
+  assert.equal(looksBlocked("", "<p>Please complete the CAPTCHA</p>"), true);
+  assert.equal(looksBlocked("Yoga mats", "<p>captcha</p>" + "x".repeat(9000)), false);   // a product page that mentions it
+  assert.equal(looksBlocked("Yoga mats", "<p>Yoga Mat</p>"), false);
+});
+
+test("the reply reaches the web page as a message event and cannot inject script", () => {
+  const reply = replyFor(req(), { html: "<p>`${1}`</p></script><script>alert(1)</script>" + "y".repeat(300),
+    url: "https://www.trendyol.com/x", title: "" });
+  const script = replyScript(reply);
+  assert.ok(!script.includes("</script>") && !script.includes("`"));
+  const seen: any[] = [];
+  class MessageEvent { type: string; data: string; constructor(type: string, init: { data: string }) { this.type = type; this.data = init.data; } }
+  new Function("window", "MessageEvent", script)({ dispatchEvent: (e: any) => seen.push(e) }, MessageEvent);
+  assert.equal(seen.length, 1);
+  assert.equal(seen[0].type, "message");
+  assert.deepEqual(JSON.parse(seen[0].data), reply);
+});

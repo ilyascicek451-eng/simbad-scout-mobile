@@ -82,7 +82,8 @@ test("errors and research results are explained in plain words", async () => {
   const t = DICTIONARIES.tr;
   assert.equal(friendlyError(t, 0), t.apiDown);
   assert.ok(friendlyError(t, 429).startsWith(t.er_429));
-  assert.ok(friendlyError(t, 503).includes("HTTP 503"));
+  assert.equal(friendlyError(t, 503), t.er_5xx);  // audit 28 Nov: never a status code on screen
+  assert.ok(!/HTTP|API/.test(friendlyError(t, 0)));
   assert.equal(explainJob(t, { status: "blocked", error_code: "no_connected_sources", result: null }), t.jx_noSources);
   assert.equal(explainJob(t, { status: "failed", result: { sources: [{ outcome: "rate_limited" }] } }), t.jx_rateLimited);
   assert.ok(explainJob(t, { status: "completed", result: { observations: 7 } })!.includes("7"));

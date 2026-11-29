@@ -165,7 +165,7 @@ function Root() {
   if (signedIn && webToken && serverIsBuiltIn()) return (
     <View style={{ flex: 1, backgroundColor: C.bg, paddingTop: insets.top, paddingBottom: insets.bottom, paddingLeft: insets.left, paddingRight: insets.right }}>
       <StatusBar style={IS_LIGHT ? "dark" : "light"} />
-      <WebShell onSignedOut={() => { setWebToken(null); void logout(); }} />
+      <WebShell t={t} onSignedOut={() => { setWebToken(null); void logout(); }} />
     </View>);
   const tabs = TAB_LABEL[locale];
   const moreName = (k: string) => k === "list" ? SECTION_COPY[locale].list : k === "assistant" ? SECTION_COPY[locale].ask
