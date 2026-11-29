@@ -4,6 +4,7 @@ import {AUTH_WEB_URL,googleSignIn} from "../google";
 import React, { useState } from "react";
 import { View } from "react-native";
 import { api, seg } from "../api";
+import { FeedbackModal } from "./Feedback";
 import { fill, label, LANGUAGE_NAMES, LOCALES, type Dict, type Locale } from "../i18n";
 import type { Job, Me, Opportunities, Opportunity, Org, Score, Source } from "../types";
 import { Alert, Badge, Button, Card, Field, H1, Loading, P, s, toneFor } from "../ui";
@@ -279,6 +280,7 @@ export function SettingsScreen({ t, me, org, locale, onLocale, onOrg, onLogout, 
 }) {
   const googleProvider=useApi<{google_linked:boolean}>("/v1/me/auth/providers");
   const googleLinked=googleProvider.result?.ok&&googleProvider.result.data.google_linked;
+  const [feedbackOpen, setFeedbackOpen] = useState(false);
   return (
     <View style={{ gap: 12 }}>
       <H1>{t.settings}</H1>
@@ -305,6 +307,11 @@ export function SettingsScreen({ t, me, org, locale, onLocale, onOrg, onLogout, 
         </View>
         <P small muted>{t.fontHint}</P>
       </Card>
+      <Card title={t.fb_open}>
+        <P small muted>{t.fb_intro}</P>
+        <Button variant="secondary" title={t.fb_open} onPress={() => setFeedbackOpen(true)} />
+      </Card>
+      <FeedbackModal t={t} locale={locale} visible={feedbackOpen} onClose={() => setFeedbackOpen(false)} signedIn orgId={org.id} />
       <DeleteAccount t={t} userId={me.user.id} onDeleted={onDeleted} />
       <Button variant="secondary" title={t.logout} onPress={onLogout} />
     </View>

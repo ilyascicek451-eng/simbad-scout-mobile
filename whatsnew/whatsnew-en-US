@@ -1,1 +1,1 @@
-Security update: signing in to the app now uses a one-time, short-lived code. Same as the website.
+Fix: reading marketplaces on your phone no longer signs you out. New sign-in screen and feedback.

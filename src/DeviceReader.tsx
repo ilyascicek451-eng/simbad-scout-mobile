@@ -12,8 +12,9 @@ export type DeviceReaderHandle = {
 };
 
 /** A hidden second WebView that opens ONE public marketplace page at a time with the user's own connection.
- *  It is private (incognito, no shared or third-party cookies, no cache), so the user's own marketplace login
- *  never takes part; it may only stay on the task's site; it can neither download nor open other apps. Only the
+ *  It is private (no shared or third-party cookies, no cache), so the user's own marketplace login never takes part.
+ *  NOT `incognito`: on Android that calls CookieManager.removeAllCookies(), which is app-wide and wiped the main
+ *  WebView's Scout session (search → sign-in screen loop, 29 Nov). It may only stay on the task's site; it can neither download nor open other apps. Only the
  *  reduced page (product cards + structured data) leaves it. */
 export const DeviceReader = forwardRef<DeviceReaderHandle, { onReply: (reply: PageReply) => void }>(function DeviceReader({ onReply }, ref) {
   const queue = useRef(new ReadQueue()).current;
@@ -67,7 +68,7 @@ export const DeviceReader = forwardRef<DeviceReaderHandle, { onReply: (reply: Pa
     <View pointerEvents="none" accessible={false} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden
       style={{ position: "absolute", left: -10, top: -10, width: 1, height: 1, opacity: 0, overflow: "hidden" }}>
       <WebView key={task.id} source={{ uri: task.url }} style={{ width: 390, height: 800 }}
-        incognito cacheEnabled={false} sharedCookiesEnabled={false} thirdPartyCookiesEnabled={false}
+        cacheEnabled={false} sharedCookiesEnabled={false} thirdPartyCookiesEnabled={false}
         domStorageEnabled javaScriptEnabled
         setSupportMultipleWindows={false} javaScriptCanOpenWindowsAutomatically={false}
         allowFileAccess={false} allowFileAccessFromFileURLs={false} allowUniversalAccessFromFileURLs={false}

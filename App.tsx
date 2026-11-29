@@ -7,9 +7,10 @@ import { BackHandler, Modal, Platform, Pressable, SafeAreaView, ScrollView, Text
 import { StatusBar } from "expo-status-bar";
 import {StatusBar as NativeStatusBar} from "react-native";
 import { API, api, clearServerUrl, deleteToken, getToken, loadServerUrl, serverIsBuiltIn } from "./src/api";
-import { DICTIONARIES, deviceLocale, type Locale } from "./src/i18n";
+import { DICTIONARIES, deviceLocale, isLocale, type Locale } from "./src/i18n";
+import { loadLocale, saveLocale } from "./src/prefs";
 import type { Me, Org } from "./src/types";
-import { Alert, C, IS_LIGHT, Loading, P } from "./src/ui";
+import { Alert, C, IS_LIGHT, Loading, N, P } from "./src/ui";
 import { AssistantScreen } from "./src/screens/Assistant";
 import { AuthScreen } from "./src/screens/Auth";
 import { ServerScreen } from "./src/screens/Server";
@@ -51,7 +52,10 @@ function Root() {
   const scroller = useRef<ScrollView>(null);
   // Ekranın kendi içindeki geri adımı (ör. Ürün Bul'da ürün → sonuçlar → seçimler); true dönerse geri orada yapıldı
   const inner = useRef<(() => boolean) | null>(null);
-  const [locale, setLocale] = useState<Locale>(deviceLocale);
+  const [locale, setLocaleState] = useState<Locale>(deviceLocale);
+  // Seçilen dil telefonda saklanır; seçilmediyse telefonun dili kullanılır
+  useEffect(() => { void loadLocale().then(saved => { if (isLocale(saved)) setLocaleState(saved); }); }, []);
+  const setLocale = useCallback((l: Locale) => { setLocaleState(l); void saveLocale(l); }, []);
   const t = DICTIONARIES[locale];
   const [me, setMe] = useState<Me | null>(null);
   const [org, setOrg] = useState<Org | null>(null);
@@ -128,7 +132,7 @@ function Root() {
   if (checking) body = <Loading text={t.loading} />;
   else if (!API.url) body = API.problem === "insecure" && serverIsBuiltIn()
     ? <Alert text={t.insecureApi} /> : <ServerScreen t={t} onSaved={loadMe} />;
-  else if (!me || !org) body = <AuthScreen t={t} onSignedIn={loadMe} />;
+  else if (!me || !org) body = <AuthScreen t={t} locale={locale} onLocale={setLocale} onSignedIn={loadMe} />;
   else {
     const props = { t, locale, org, nav };
     const key = JSON.stringify(route.params);   // aynı ekran yeni seçimlerle açılınca baştan kurulur
@@ -172,7 +176,7 @@ function Root() {
     : k === "research" ? (locale === "tr" ? "Ürün araştır (ayrıntılı)" : "Product research (detailed)") : t[k as keyof typeof t] ?? k;
   const section = (tabs as Record<string, readonly [string, string]>)[route.screen]?.[1] ?? moreName(route.screen);
   return (
-    <View style={{ flex: 1, backgroundColor: C.bg, paddingTop: insets.top, paddingLeft: insets.left, paddingRight: insets.right }}>
+    <View style={{ flex: 1, backgroundColor: signedIn ? C.bg : N.bg, paddingTop: insets.top, paddingLeft: insets.left, paddingRight: insets.right }}>
       <StatusBar style={IS_LIGHT ? "dark" : "light"} />
       {signedIn ? (
         <View>
@@ -213,7 +217,6 @@ function Root() {
           <Pressable accessibilityRole="button" onPress={changeServer} style={{ minHeight: 48, justifyContent: "center" }}>
             <Text style={{ color: C.gold }}>{t.serverChange} ({API.url.replace("https://", "")})</Text>
           </Pressable>) : null}
-        <View style={{ paddingVertical: 12 }}><P small muted>{t.devBuild}</P></View>
       </ScrollView>
       {signedIn ? <View accessibilityRole="tablist" style={{ flexDirection: "row", borderTopWidth: 1, borderColor: C.line, backgroundColor: C.panel,
         paddingBottom: Math.max(insets.bottom, 4) }}>
