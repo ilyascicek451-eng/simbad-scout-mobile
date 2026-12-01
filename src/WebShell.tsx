@@ -8,6 +8,7 @@ import { webLinkAction, webSessionEnded } from "./web-links";
 import { DeviceReader, type DeviceReaderHandle } from "./DeviceReader";
 import { CAPABILITY_SCRIPT, acceptable, failure, parseReadRequest, replyScript, type PageReply } from "./device-reader";
 import { C } from "./ui";
+import { createVideoShare, VIDEO_SHARE_CAPABILITY } from "./video-share";
 import * as Notifications from "expo-notifications";
 import { registerPushDevice } from "./push";
 import * as SecureStore from "expo-secure-store";
@@ -40,7 +41,16 @@ export function WebShell({ onSignedOut, t }: { onSignedOut: () => void; t: Dict 
   const sendReply = useCallback((reply: PageReply) => { ref.current?.injectJavaScript(replyScript(reply)); }, []);
   // Pages visited in the web app (reported by the page itself): drives the Android back key and "reopen where I was".
   const stack = useRef<string[]>([]);
+  const [videoShare] = useState(() => createVideoShare((id, ok) => {
+    const detail = JSON.stringify({ id, ok });
+    ref.current?.injectJavaScript(`window.dispatchEvent(new CustomEvent("scout-video-share", { detail: ${detail} })); true;`);
+  }));
+  useEffect(() => () => videoShare.reset(), [videoShare]);
   const onWebMessage = useCallback((event: { nativeEvent: { data: string; url?: string } }) => {
+    if (event.nativeEvent.data.startsWith('{"type":"scout.videoShare",')) {
+      void videoShare.receive(event.nativeEvent.data, event.nativeEvent.url || pageUrl.current, AUTH_WEB_URL);
+      return;
+    }
     const path = parseNav(event.nativeEvent.data);
     if (path) {
       stack.current = pushPath(stack.current, path);
@@ -54,7 +64,7 @@ export function WebShell({ onSignedOut, t }: { onSignedOut: () => void; t: Dict 
     if (!request) return;
     const from = event.nativeEvent.url || pageUrl.current;
     if (!acceptable(request, from, AUTH_WEB_URL) || !reader.current?.read(request)) sendReply(failure(request.id, "refused"));
-  }, [sendReply]);
+  }, [sendReply, videoShare]);
   // Signing out on the web (Settings → Sign out) signs the app out too (audit M2); only once per sign-out.
   const ended = useRef(false);
   const signOut = useCallback(() => {
@@ -135,7 +145,7 @@ export function WebShell({ onSignedOut, t }: { onSignedOut: () => void; t: Dict 
   return <View style={{ flex: 1, backgroundColor: C.bg }}>
     <DeviceReader ref={reader} onReply={sendReply} />
     <WebView ref={ref} style={{ flex: 1, backgroundColor: C.bg }}
-    injectedJavaScriptBeforeContentLoaded={CAPABILITY_SCRIPT + NAV_SCRIPT} onMessage={onWebMessage}
+    injectedJavaScriptBeforeContentLoaded={CAPABILITY_SCRIPT + NAV_SCRIPT + VIDEO_SHARE_CAPABILITY} onMessage={onWebMessage}
     source={{ uri: `${AUTH_WEB_URL}/auth/mobile/session?code=${encodeURIComponent(code)}`, headers: { "X-Simbad-App-Handoff": "1" } }}
     onShouldStartLoadWithRequest={onRequest}
     onNavigationStateChange={onNavState}
