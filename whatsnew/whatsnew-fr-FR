@@ -1,1 +1,1 @@
-Le bouton Retour revient maintenant à la page précédente. Après fermeture et réouverture, l'app reprend là où vous étiez. Les erreurs de connexion s'affichent sous le bouton et le code se remplit seul.
+La connexion avec Google ne recommence plus quand vous passez à l'app d'authentification pour le code. Améliorations de la connexion et du bouton Retour.

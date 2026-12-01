@@ -1,1 +1,1 @@
-O botão Voltar agora vai para a página anterior. Ao fechar e reabrir o app você volta de onde estava. Erros de login aparecem abaixo do botão e o código é preenchido sozinho.
+O login com Google não reinicia mais ao trocar para o app autenticador para o código. Melhorias no login e no botão Voltar.

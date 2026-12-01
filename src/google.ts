@@ -36,6 +36,10 @@ async function complete(url:string){
 export async function googleSignIn(expectedUserId?:string){
   if(active)throw Error("google_failed");
   active=true;
+  // The sign-in page stays open in the phone's browser tab even when the app stops waiting for it (for example when
+  // the user leaves to read a two-step code in the Authenticator app). The pending key therefore stays for its 10
+  // minutes and the return link is completed by onGoogleReturn() below, whenever it arrives.
+  let keepPending=false;
   try{
     const web=new URL(AUTH_WEB_URL);
     if(web.protocol!=="https:"||web.username||web.password||web.search||web.hash||!API.url)throw Error("google_failed");
@@ -44,9 +48,18 @@ export async function googleSignIn(expectedUserId?:string){
     await SecureStore.setItemAsync(KEY,JSON.stringify({state,verifier,created:Date.now(),apiUrl:API.url,expectedUserId} satisfies Pending));
     const url=AUTH_WEB_URL+"/auth/google/mobile/start?"+new URLSearchParams({state,challenge});
     const result=await WebBrowser.openAuthSessionAsync(url,GOOGLE_RETURN);
-    if(result.type!=="success")throw Error("google_cancelled");
+    if(result.type!=="success"){keepPending=true;throw Error("google_cancelled");}
     await complete(result.url);
-  }finally{active=false;await SecureStore.deleteItemAsync(KEY);}
+  }finally{active=false;if(!keepPending)await SecureStore.deleteItemAsync(KEY);}
+}
+/** Completes a Google sign-in whose return link arrives after the app had stopped waiting (two-step code typed in
+ *  another app). Stale or foreign links are ignored. Returns the function that removes the listener. */
+export function onGoogleReturn(signedIn:()=>void){
+  const sub=Linking.addEventListener("url",({url})=>{
+    if(!url?.startsWith(GOOGLE_RETURN+"?"))return;
+    complete(url).then(signedIn).catch(()=>{/* nothing pending, expired or already completed */});
+  });
+  return ()=>sub.remove();
 }
 export async function resumeGoogleSignIn(){
   if(initialChecked)return;

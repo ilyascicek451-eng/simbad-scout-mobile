@@ -20,7 +20,7 @@ import { BillingScreen } from "./src/screens/Billing";
 import { CompetitorsScreen, HomeScreen, MarketScreen, OpportunitiesScreen, ProductScreen, ReportsScreen, SettingsScreen,
   StoreScreen, SuppliersScreen } from "./src/screens/Main";
 
-import {AUTH_WEB_URL, resumeGoogleSignIn} from "./src/google";
+import {AUTH_WEB_URL, onGoogleReturn, resumeGoogleSignIn} from "./src/google";
 import { TodayScreen } from "./src/screens/Today";
 import { MyListScreen } from "./src/screens/MyList";
 import { JourneyStoreScreen } from "./src/screens/Store";
@@ -78,6 +78,8 @@ function Root() {
     setChecking(false);
   }, []);
   useEffect(() => { loadMe(); }, [loadMe]);
+  // A Google sign-in finished after the app had stopped waiting (two-step code typed in the Authenticator app)
+  useEffect(() => onGoogleReturn(() => { void loadMe(); }), [loadMe]);
 
   // Sekmeler ve uzman araçları yeni bir yol başlatır ama nereden gelindiği saklanır; geri hep bir önceki yere döner
   const nav = useCallback((screen: string, params: Record<string, string> = {}) => {
