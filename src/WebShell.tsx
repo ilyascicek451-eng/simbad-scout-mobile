@@ -10,6 +10,11 @@ import { CAPABILITY_SCRIPT, acceptable, failure, parseReadRequest, replyScript, 
 import { C } from "./ui";
 import * as Notifications from "expo-notifications";
 import { registerPushDevice } from "./push";
+import * as SecureStore from "expo-secure-store";
+import { NAV_SCRIPT, backAction, parseNav, pushPath, restorable, trackable } from "./web-nav";
+
+const LAST_PATH = "simbad.last_path";
+const LAST_AT = "simbad.last_path_at";
 
 /** The signed-in app is the website itself (owner, 28 Nov: "web and app must be the same version"). The native part
  *  only signs in (email or Google via the system browser) and hands the session to the WebView once.
@@ -27,13 +32,23 @@ export function WebShell({ onSignedOut, t }: { onSignedOut: () => void; t: Dict 
     else setFailed(r.status === 0 ? "offline" : "busy");
   }, [onSignedOut]);
   useEffect(() => { void getCode(); }, [getCode]);
-  const [canBack, setCanBack] = useState(false);
   // Device-side reading: the web app (our own origin only) asks for one public marketplace page at a time; a
   // hidden, cookie-less WebView reads it with the user's own connection and the reduced page goes back to the web app.
   const reader = useRef<DeviceReaderHandle>(null);
   const pageUrl = useRef<string>("");
   const sendReply = useCallback((reply: PageReply) => { ref.current?.injectJavaScript(replyScript(reply)); }, []);
+  // Pages visited in the web app (reported by the page itself): drives the Android back key and "reopen where I was".
+  const stack = useRef<string[]>([]);
   const onWebMessage = useCallback((event: { nativeEvent: { data: string; url?: string } }) => {
+    const path = parseNav(event.nativeEvent.data);
+    if (path) {
+      stack.current = pushPath(stack.current, path);
+      if (trackable(path)) {
+        void SecureStore.setItemAsync(LAST_PATH, path).catch(() => undefined);
+        void SecureStore.setItemAsync(LAST_AT, String(Date.now())).catch(() => undefined);
+      }
+      return;
+    }
     const request = parseReadRequest(event.nativeEvent.data);
     if (!request) return;
     const from = event.nativeEvent.url || pageUrl.current;
@@ -41,9 +56,15 @@ export function WebShell({ onSignedOut, t }: { onSignedOut: () => void; t: Dict 
   }, [sendReply]);
   // Signing out on the web (Settings → Sign out) signs the app out too (audit M2); only once per sign-out.
   const ended = useRef(false);
-  const signOut = useCallback(() => { if (!ended.current) { ended.current = true; onSignedOut(); } }, [onSignedOut]);
+  const signOut = useCallback(() => {
+    if (!ended.current) {
+      ended.current = true;
+      void SecureStore.deleteItemAsync(LAST_PATH).catch(() => undefined);
+      void SecureStore.deleteItemAsync(LAST_AT).catch(() => undefined);
+      onSignedOut();
+    }
+  }, [onSignedOut]);
   const onNavState = useCallback((s: WebViewNavigation) => {
-    setCanBack(s.canGoBack);
     pageUrl.current = s.url;
     if (webSessionEnded(s.url, AUTH_WEB_URL)) signOut();
   }, [signOut]);
@@ -58,17 +79,29 @@ export function WebShell({ onSignedOut, t }: { onSignedOut: () => void; t: Dict 
     if (Notifications.getLastNotificationResponse()) {
       Notifications.clearLastNotificationResponse();
       ref.current?.injectJavaScript('window.location.assign("/notifications"); true;');
+    } else {
+      // Reopened after the phone closed the app: go back to the page that was open (recent only).
+      void (async () => {
+        try {
+          const path = await SecureStore.getItemAsync(LAST_PATH);
+          const at = Number(await SecureStore.getItemAsync(LAST_AT));
+          const target = restorable(path, Number.isFinite(at) ? at : 0, Date.now());
+          if (target) ref.current?.injectJavaScript(`window.location.assign(${JSON.stringify(target)}); true;`);
+        } catch { /* nothing saved */ }
+      })();
     }
     return () => sub.remove();
   }, [ready]);
 
   useEffect(() => {
     const sub = BackHandler.addEventListener("hardwareBackPress", () => {
-      if (canBack) { ref.current?.goBack(); return true; }
+      const action = backAction(stack.current);
+      if (action === "history") { ref.current?.injectJavaScript("history.back(); true;"); return true; }
+      if (action === "home") { ref.current?.injectJavaScript('window.location.assign("/"); true;'); return true; }
       return false;
     });
     return () => sub.remove();
-  }, [canBack]);
+  }, []);
 
   const onRequest = useCallback((req: { url: string }) => {
     const action = webLinkAction(req.url, AUTH_WEB_URL);
@@ -90,7 +123,7 @@ export function WebShell({ onSignedOut, t }: { onSignedOut: () => void; t: Dict 
   return <View style={{ flex: 1, backgroundColor: C.bg }}>
     <DeviceReader ref={reader} onReply={sendReply} />
     <WebView ref={ref} style={{ flex: 1, backgroundColor: C.bg }}
-    injectedJavaScriptBeforeContentLoaded={CAPABILITY_SCRIPT} onMessage={onWebMessage}
+    injectedJavaScriptBeforeContentLoaded={CAPABILITY_SCRIPT + NAV_SCRIPT} onMessage={onWebMessage}
     source={{ uri: `${AUTH_WEB_URL}/auth/mobile/session?code=${encodeURIComponent(code)}`, headers: { "X-Simbad-App-Handoff": "1" } }}
     onShouldStartLoadWithRequest={onRequest}
     onNavigationStateChange={onNavState}

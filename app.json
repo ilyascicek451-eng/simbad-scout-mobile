@@ -3,14 +3,14 @@
     "name": "SİMBAD SCOUT",
     "slug": "simbad-scout",
     "scheme": "simbadscout",
-    "version": "0.9.3",
+    "version": "0.9.4",
     "orientation": "default",
     "userInterfaceStyle": "automatic",
     "backgroundColor": "#0A1633",
     "android": {
       "package": "com.simbadscout",
       "googleServicesFile": "./google-services.json",
-      "versionCode": 320,
+      "versionCode": 321,
       "allowBackup": false,
       "blockedPermissions": [
         "android.permission.RECORD_AUDIO",

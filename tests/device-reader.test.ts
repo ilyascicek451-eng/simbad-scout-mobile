@@ -112,6 +112,7 @@ test("the script keeps cards and structured data and drops forms and account are
   const scripts = [
     { getAttribute: (n: string) => (n === "type" ? "application/ld+json" : null), id: "", textContent: '{"@type":"Product","name":"Yoga Mat"}' },
     { getAttribute: () => null, id: "", textContent: "window.__SEARCH_STATE__ = {\"a\":1}" },
+    { getAttribute: () => null, id: "", textContent: 'window["__single-search-result__PROPS"] = {"b":2}' },
     { getAttribute: () => null, id: "", textContent: "var tracking = 1" },
   ];
   const document = { title: 'Yoga "Mat"', body: el("<body>whole body</body>"),
@@ -124,6 +125,7 @@ test("the script keeps cards and structured data and drops forms and account are
   assert.equal(page.url, "https://www.trendyol.com/sr?q=yoga");
   assert.ok(page.html.includes('<script type="application/ld+json">{"@type":"Product"'));
   assert.ok(page.html.includes("window.__SEARCH_STATE__"));
+  assert.ok(page.html.includes('window["__single-search-result__PROPS"]'));
   assert.ok(!page.html.includes("var tracking"));
   assert.ok(page.html.includes("p-card-wrppr") && !page.html.includes("whole body"));
   assert.ok(page.html.includes("<title>Yoga &quot;Mat&quot;</title>"));

@@ -1,1 +1,1 @@
-Security update: signing in to the app now uses a one-time, short-lived code. Same as the website.
+O botão Voltar agora vai para a página anterior. Ao fechar e reabrir o app você volta de onde estava. Erros de login aparecem abaixo do botão e o código é preenchido sozinho.

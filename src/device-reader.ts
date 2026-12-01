@@ -21,6 +21,8 @@ export const PAGE_TIMEOUT_MS = 20_000;
 export const MAX_HTML_CHARS = 1_500_000;
 export const MAX_CARDS = 60;
 export const SETTLE_MS = 1200;
+export const POLL_MS = 500;
+export const MAX_POLLS = 16;             // 1.2 s + 16 × 0.5 s + 0.5 s ≈ 10 s, well inside PAGE_TIMEOUT_MS
 
 export type ReadRequest = { id: string; url: string; cards: string; domain: string };
 export type FailReason = "timeout" | "blocked" | "refused" | "failed";
@@ -176,7 +178,7 @@ export function extractionScript(cards: string): string {
       var safe = text.replace(/<\\/script/gi, "<\\\\/script");
       if (type === "application/ld+json") { parts.push('<script type="application/ld+json">' + safe + "</" + "script>"); }
       else if (s.id === "__NEXT_DATA__") { parts.push('<script id="__NEXT_DATA__" type="application/json">' + safe + "</" + "script>"); }
-      else if (/^\\s*(window\\.)?__[A-Z_]+(STATE|DATA|PROPS)__\\s*=/.test(text)) { parts.push("<script>" + safe + "</" + "script>"); }
+      else if (/^\\s*(window\\.)?__[A-Z_]+(STATE|DATA|PROPS)__\\s*=/.test(text) || /^\\s*window\\[["']__[A-Za-z_-]+(STATE|DATA|PROPS)(__)?["']\\]\\s*=/.test(text)) { parts.push("<script>" + safe + "</" + "script>"); }
     }
     var found = [];
     try { found = CARDS ? document.querySelectorAll(CARDS) : []; } catch (e) { found = []; }
@@ -210,7 +212,18 @@ export function extractionScript(cards: string): string {
     try { window.scrollTo(0, Math.min(document.body ? document.body.scrollHeight : 0, 2400)); } catch (e) {}
     setTimeout(function () { try { send(build()); } catch (e) { send(""); } }, 500);
   }
-  setTimeout(run, ${SETTLE_MS});
+  // Pages drawn by scripts fill in after "load": wait until the number of links and pictures stops changing
+  // (checked every ${POLL_MS} ms, at most ${MAX_POLLS} times), then read. A plain page costs one extra second.
+  var polls = 0, last = -1;
+  function settle() {
+    var n = 0;
+    try { n = document.body.getElementsByTagName("a").length + document.body.getElementsByTagName("img").length; } catch (e) {}
+    polls++;
+    if ((n > 20 && n === last) || polls >= ${MAX_POLLS}) { run(); return; }
+    last = n;
+    setTimeout(settle, ${POLL_MS});
+  }
+  setTimeout(settle, ${SETTLE_MS});
 })(); true;`;
 }
 

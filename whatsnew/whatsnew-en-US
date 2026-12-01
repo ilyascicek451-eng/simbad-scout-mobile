@@ -1,1 +1,1 @@
-Fix: reading marketplaces on your phone no longer signs you out. New sign-in screen and feedback.
+The back button now goes to the previous page. After the app is closed and reopened it returns to the page you were on. Sign-in errors show under the button and verification codes autofill.

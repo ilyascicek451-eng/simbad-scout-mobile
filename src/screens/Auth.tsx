@@ -61,13 +61,13 @@ export function AuthScreen({ t, locale, onLocale, onSignedIn }: { t: Dict; local
     onSignedIn();
   }
 
-  const input = (label: string, value: string, onChange: (v: string) => void, opts: { secure?: boolean; email?: boolean; code?: boolean; autoComplete?: "email" | "password" | "new-password" | "off" } = {}) => (
+  const input = (label: string, value: string, onChange: (v: string) => void, opts: { secure?: boolean; email?: boolean; code?: boolean; autoComplete?: "email" | "password" | "new-password" | "sms-otp" | "off" } = {}) => (
     <View style={{ gap: 8 }}>
       <Text style={n.label}>{label}</Text>
       <View style={[n.field, { flexDirection: "row", alignItems: "center", paddingRight: opts.secure ? 2 : 12 }]}>
         <TextInput accessibilityLabel={label} value={value} onChangeText={onChange} secureTextEntry={opts.secure && !showPw}
           keyboardType={opts.email ? "email-address" : opts.code ? "number-pad" : "default"} autoCapitalize="none" autoCorrect={false}
-          autoComplete={opts.autoComplete} style={{ flex: 1, minHeight: 46, color: N.ink, fontSize: 16 }} placeholderTextColor={N.muted}
+          autoComplete={opts.autoComplete} textContentType={opts.code ? "oneTimeCode" : undefined} style={{ flex: 1, minHeight: 46, color: N.ink, fontSize: 16 }} placeholderTextColor={N.muted}
           onSubmitEditing={() => { if (canSubmit) void submit(); }} />
         {opts.secure ? <Pressable accessibilityRole="button" accessibilityLabel={showPw ? t.hidePw : t.showPw} onPress={() => setShowPw(v => !v)}
           style={({ pressed }) => ({ width: 44, height: 44, borderRadius: 10, alignItems: "center", justifyContent: "center",
@@ -85,12 +85,12 @@ export function AuthScreen({ t, locale, onLocale, onSignedIn }: { t: Dict; local
         <Text accessibilityRole="header" style={{ color: N.ink, fontSize: 24, fontWeight: "700" }}>{t.appName}</Text>
         <Text style={{ color: N.muted, fontSize: 15, textAlign: "center" }}>{t.tagline}</Text>
       </View>
-      {message ? <Notice text={message.text} ok={message.ok} /> : null}
       {mode === "forgot" ? <View style={n.card}>
         <Text accessibilityRole="header" style={n.title}>{t.forgotTitle}</Text>
         <Text style={n.hint}>{t.forgotIntro}</Text>
         {input(t.email, email, setEmail, { email: true, autoComplete: "email" })}
         <NButton title={t.sendLink} onPress={() => void submit()} disabled={!canSubmit} busy={busy} />
+        {message ? <Notice text={message.text} ok={message.ok} /> : null}
         <NButton variant="secondary" title={t.backToLogin} onPress={() => go("login")} />
       </View> : <View style={n.card}>
         <Text accessibilityRole="header" style={n.title}>{mode === "login" ? t.login : t.register}</Text>
@@ -105,10 +105,11 @@ export function AuthScreen({ t, locale, onLocale, onSignedIn }: { t: Dict; local
         {input(t.password, password, setPassword, { secure: true, autoComplete: mode === "login" ? "password" : "new-password" })}
         {mode === "register" ? <Text style={n.hint}>{t.passwordRules}</Text> : null}
         {mode === "login" && needCode ? <>
-          {input(t.otpLabel, otp, setOtp, { code: true, autoComplete: "off" })}
+          {input(t.otpLabel, otp, setOtp, { code: true, autoComplete: "sms-otp" })}
           <Text style={n.hint}>{t.otpHint.replace(/\[\[([^|\]]+)\|[^\]]+\]\]/g, "$1")}</Text></> : null}
         {mode === "register" ? input(t.organization, org, setOrg) : null}
         <NButton title={mode === "login" ? t.login : t.register} onPress={() => void submit()} disabled={!canSubmit} busy={busy} />
+        {message ? <Notice text={message.text} ok={message.ok} /> : null}
         {mode === "login" ? <NButton variant="secondary" title={t.forgot} onPress={() => go("forgot")} /> : null}
         <View style={{ gap: 8, borderTopWidth: 1, borderColor: N.line, paddingTop: 16 }}>
           <Text style={[n.hint, { textAlign: "center" }]}>{mode === "login" ? t.noAccountShort : t.haveAccountShort}</Text>

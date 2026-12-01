@@ -1,1 +1,1 @@
-Security update: signing in to the app now uses a one-time, short-lived code. Same as the website.
+Le bouton Retour revient maintenant à la page précédente. Après fermeture et réouverture, l'app reprend là où vous étiez. Les erreurs de connexion s'affichent sous le bouton et le code se remplit seul.

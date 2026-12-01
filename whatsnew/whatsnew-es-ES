@@ -1,1 +1,1 @@
-Security update: signing in to the app now uses a one-time, short-lived code. Same as the website.
+El botón Atrás ahora vuelve a la página anterior. Al cerrar y abrir la app regresas a donde estabas. Los errores de acceso salen bajo el botón y el código se rellena solo.
