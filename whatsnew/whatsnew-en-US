@@ -1,1 +1,1 @@
-Signing in with Google no longer restarts when you switch to your authenticator app for the code. Sign-in and back-button improvements.
+Fixed the app opening on the notifications page every time. The back button now always goes to the previous page (or Today).

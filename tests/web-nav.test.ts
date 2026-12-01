@@ -38,3 +38,16 @@ test("a saved page is reopened only when recent and ordinary", () => {
   assert.equal(restorable("//evil.com", now - 1000, now), null);
   assert.equal(restorable(null, now - 1000, now), null);
 });
+
+import { BACK_SCRIPT, isNewNotificationTap } from "../src/web-nav.ts";
+
+test("a notification tap opens the notification page once, repeats of the same tap do not", () => {
+  assert.equal(isNewNotificationTap("n1", null), true);
+  assert.equal(isNewNotificationTap("n1", "n1"), false);     // same tap handed over again when the app is reopened
+  assert.equal(isNewNotificationTap("n2", "n1"), true);
+  assert.equal(isNewNotificationTap(undefined, "n1"), false);
+});
+
+test("the back script falls back to Today when the page does not change", () => {
+  assert.ok(BACK_SCRIPT.includes("history.back()") && BACK_SCRIPT.includes('location.assign("/")'));
+});

@@ -56,3 +56,13 @@ export function restorable(saved: string | null, savedAt: number, now: number): 
   if (!saved.startsWith("/") || saved.startsWith("//") || saved === HOME_PATH || !trackable(saved)) return null;
   return saved.length <= 500 ? saved : null;
 }
+
+/** One page back in the web app; when the page did not change shortly after (the app's own history and the
+ *  browser's disagree), go to Today instead of doing nothing. */
+export const BACK_SCRIPT = `(function(){var h=location.href;history.back();setTimeout(function(){if(location.href===h){location.assign("/");}},450);})(); true;`;
+
+/** The phone can hand the app the same notification tap again when the app is reopened from the recent apps list.
+ *  A notification opens the notification page once; its identifier is remembered. */
+export function isNewNotificationTap(id: string | null | undefined, handled: string | null): boolean {
+  return !!id && id !== handled;
+}

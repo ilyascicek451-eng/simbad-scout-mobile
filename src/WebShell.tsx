@@ -11,10 +11,11 @@ import { C } from "./ui";
 import * as Notifications from "expo-notifications";
 import { registerPushDevice } from "./push";
 import * as SecureStore from "expo-secure-store";
-import { NAV_SCRIPT, backAction, parseNav, pushPath, restorable, trackable } from "./web-nav";
+import { BACK_SCRIPT, NAV_SCRIPT, backAction, isNewNotificationTap, parseNav, pushPath, restorable, trackable } from "./web-nav";
 
 const LAST_PATH = "simbad.last_path";
 const LAST_AT = "simbad.last_path_at";
+const LAST_NOTIFICATION = "simbad.last_notification";
 
 /** The signed-in app is the website itself (owner, 28 Nov: "web and app must be the same version"). The native part
  *  only signs in (email or Google via the system browser) and hands the session to the WebView once.
@@ -72,31 +73,42 @@ export function WebShell({ onSignedOut, t }: { onSignedOut: () => void; t: Dict 
   useEffect(() => {
     if (!ready) return;
     void registerPushDevice();
-    const sub = Notifications.addNotificationResponseReceivedListener(() => {
-      Notifications.clearLastNotificationResponse();
+    // A notification tap opens the notification page ONCE. After that the phone may still report the same tap
+    // (reopening from the recent apps list); without this check the app always opened on the notification page.
+    const open = async (response: Notifications.NotificationResponse | null) => {
+      const id = response?.notification?.request?.identifier;
+      let handled: string | null = null;
+      try { handled = await SecureStore.getItemAsync(LAST_NOTIFICATION); } catch { /* none */ }
+      if (!isNewNotificationTap(id, handled)) return false;
+      void SecureStore.setItemAsync(LAST_NOTIFICATION, id as string).catch(() => undefined);
       ref.current?.injectJavaScript('window.location.assign("/notifications"); true;');
+      return true;
+    };
+    const sub = Notifications.addNotificationResponseReceivedListener(response => {
+      Notifications.clearLastNotificationResponse();
+      void open(response);
     });
-    if (Notifications.getLastNotificationResponse()) {
-      Notifications.clearLastNotificationResponse();
-      ref.current?.injectJavaScript('window.location.assign("/notifications"); true;');
-    } else {
+    void (async () => {
+      const last = Notifications.getLastNotificationResponse();
+      if (last) {
+        Notifications.clearLastNotificationResponse();
+        if (await open(last)) return;
+      }
       // Reopened after the phone closed the app: go back to the page that was open (recent only).
-      void (async () => {
-        try {
-          const path = await SecureStore.getItemAsync(LAST_PATH);
-          const at = Number(await SecureStore.getItemAsync(LAST_AT));
-          const target = restorable(path, Number.isFinite(at) ? at : 0, Date.now());
-          if (target) ref.current?.injectJavaScript(`window.location.assign(${JSON.stringify(target)}); true;`);
-        } catch { /* nothing saved */ }
-      })();
-    }
+      try {
+        const path = await SecureStore.getItemAsync(LAST_PATH);
+        const at = Number(await SecureStore.getItemAsync(LAST_AT));
+        const target = restorable(path, Number.isFinite(at) ? at : 0, Date.now());
+        if (target) ref.current?.injectJavaScript(`window.location.assign(${JSON.stringify(target)}); true;`);
+      } catch { /* nothing saved */ }
+    })();
     return () => sub.remove();
   }, [ready]);
 
   useEffect(() => {
     const sub = BackHandler.addEventListener("hardwareBackPress", () => {
       const action = backAction(stack.current);
-      if (action === "history") { ref.current?.injectJavaScript("history.back(); true;"); return true; }
+      if (action === "history") { ref.current?.injectJavaScript(BACK_SCRIPT); return true; }
       if (action === "home") { ref.current?.injectJavaScript('window.location.assign("/"); true;'); return true; }
       return false;
     });

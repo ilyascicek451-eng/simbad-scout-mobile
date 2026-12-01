@@ -1,1 +1,1 @@
-O login com Google não reinicia mais ao trocar para o app autenticador para o código. Melhorias no login e no botão Voltar.
+O app não abre mais sempre na página de notificações. O botão Voltar agora sempre vai para a página anterior (ou Hoje).
