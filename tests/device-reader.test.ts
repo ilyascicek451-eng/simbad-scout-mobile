@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  CAPABILITY_SCRIPT, HOST_INTERVAL_MS, MAX_HTML_CHARS, MAX_QUEUED, ReadQueue, acceptable, extractionScript, failure,
+  CAPABILITY_SCRIPT, HOST_INTERVAL_MS, HTTP_GRACE_MS, PAGE_TIMEOUT_MS, interimPage, MAX_HTML_CHARS, MAX_QUEUED, ReadQueue, acceptable, extractionScript, failure,
   looksBlocked, navigationAllowed, parseExtracted, parseReadRequest, replyFor, replyScript, safeLiteral,
 } from "../src/device-reader.ts";
 
@@ -11,7 +11,7 @@ const msg = (over: Record<string, unknown> = {}) => JSON.stringify({ type: "scou
 const req = (over: Record<string, unknown> = {}) => parseReadRequest(msg(over))!;
 
 test("only a well-formed read request is parsed", () => {
-  assert.deepEqual(parseReadRequest(msg()), { id: "t1", url: "https://www.trendyol.com/sr?q=yoga+mat", cards: ".p-card-wrppr", domain: "trendyol.com" });
+  assert.deepEqual(parseReadRequest(msg()), { id: "t1", url: "https://www.trendyol.com/sr?q=yoga+mat", cards: ".p-card-wrppr", domain: "trendyol.com", ready: "" });
   assert.equal(parseReadRequest("not json"), null);
   assert.equal(parseReadRequest(msg({ type: "something.else" })), null);
   assert.equal(parseReadRequest(msg({ id: "a b<script>" })), null);
@@ -95,7 +95,9 @@ test("the injected script cannot be broken out of by the selector", () => {
   assert.ok(script.trim().endsWith("true;"));
   for (const needle of ["application/ld+json", "__NEXT_DATA__", "scout.device.extracted", "removeAttribute(\"value\")", "password"])
     assert.ok(script.includes(needle), needle);
-  assert.equal(CAPABILITY_SCRIPT, "window.__SCOUT_DEVICE_READER__ = 1; true;");
+  assert.ok(CAPABILITY_SCRIPT.startsWith("window.__SCOUT_DEVICE_READER__ = 2; true;"));
+  assert.doesNotThrow(() => new Function("window", "document", "location", "setTimeout", extractionScript("", nasty)));
+  assert.ok(!extractionScript("", nasty).includes("</script><script>alert(2)"));
 });
 
 test("the script keeps cards and structured data and drops forms and account areas", () => {
@@ -168,4 +170,37 @@ test("the reply reaches the web page as a message event and cannot inject script
   assert.equal(seen.length, 1);
   assert.equal(seen[0].type, "message");
   assert.deepEqual(JSON.parse(seen[0].data), reply);
+});
+
+test("a page that draws its results late is read only once they are on it (ready pattern)", () => {
+  // The frame (menus, footer links) is complete and still for seconds before the ads arrive: Meta Ad Library.
+  const read = (ready: string) => {
+    const posted: string[] = [];
+    let polls = 0;
+    const body: any = { get innerText() { return polls >= 6 ? "~1.200 sonuç Kütüphane Kimliği: 1234567890123456" : "Reklam Kütüphanesi"; },
+      get innerHTML() { return `<div>${body.innerText}</div>`; }, scrollHeight: 3000,
+      getElementsByTagName() { polls += 0.5; return { length: 30 }; },         // two calls (links, pictures) per check
+      cloneNode() { return { innerHTML: body.innerHTML, querySelectorAll: () => [] }; } };
+    const document = { title: "Ad Library", body, querySelectorAll: () => [] };
+    const window: any = { ReactNativeWebView: { postMessage: (m: string) => posted.push(m) }, scrollTo() {} };
+    const timers: (() => void)[] = [];
+    new Function("window", "document", "location", "setTimeout", extractionScript("", ready))(
+      window, document, { href: "https://www.facebook.com/ads/library/?q=tayt" }, (fn: () => void) => { timers.push(fn); });
+    for (let i = 0; i < 200 && timers.length; i++) timers.shift()!();
+    return parseExtracted(posted[0])!.html;
+  };
+  assert.ok(!read("").includes("1234567890123456"));                        // the old way: the empty frame
+  assert.ok(read(":\\s*\\d{13,18}\\b").includes("1234567890123456"));
+  assert.ok(read("never on the page").includes("1234567890123456"));         // gives up after the limit, still sends the page
+  assert.equal(req({ ready: ":\\s*\\d{13,18}" }).ready, ":\\s*\\d{13,18}");
+  assert.equal(req({ ready: "x".repeat(201) }).ready, "");
+});
+
+test("an error status is not final: the short first page is ignored, the real page that follows is taken", () => {
+  const first = { html: "<html><body><script>location.reload()</script></body></html>", url: "https://www.facebook.com/ads/library/", title: "" };
+  const real = { html: "<html><body>" + "<div>Kütüphane Kimliği: 1234567890123456</div>".repeat(200) + "</body></html>", url: first.url, title: "Reklam Kütüphanesi" };
+  assert.equal(interimPage(true, first), true);
+  assert.equal(interimPage(true, real), false);
+  assert.equal(interimPage(false, first), false);            // no error status seen: a small page is judged as before
+  assert.ok(HTTP_GRACE_MS < PAGE_TIMEOUT_MS && HTTP_GRACE_MS >= 5000);
 });

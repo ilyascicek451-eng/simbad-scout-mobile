@@ -20,6 +20,13 @@ export function NotificationsScreen({ t, org }: { t: Dict; locale: Locale; org: 
   if (!result) return <Loading text={t.loading} />;
   if (!result.ok) return <Alert text={t.apiDown} />;
   const text = (n: Note) => {
+    if (n.params.kind === "agent_guard" && typeof n.params.title === "string") return n.params.title;
+    if (n.params.kind === "favorite_research") {
+      const change = n.params.change;
+      if (change === "price" || change === "stock" || change === "both") {
+        return fill(t[`nt_favorite_${change}`], n.params);
+      }
+    }
     const key = `nt_${n.topic}` as keyof Dict;
     return key in t ? fill(t[key], n.params) : n.topic;
   };

@@ -1,3 +1,4 @@
+import { capitalise } from "../capitalise";
 import { Linked } from "../components/Linked";
 import React, { useState } from "react";
 import { Image, Linking, Pressable, Text, TextInput, View } from "react-native";
@@ -86,7 +87,7 @@ export function MyListScreen({ locale, org, nav }: { locale: Locale; org: Org; n
           <Pressable accessibilityRole="button" onPress={() => open(x)} style={{ flexDirection: "row", gap: 12 }}>
             {x.snapshot.image ? <Image source={{ uri: x.snapshot.image }} style={{ width: 72, height: 72, borderRadius: 12, backgroundColor: "#fff" }} /> : null}
             <View style={{ flex: 1, gap: 2 }}>
-              <Text style={{ color: C.ink, fontSize: 17, fontWeight: "700", textDecorationLine: "underline" }}>{x.name}</Text>
+              <Text style={{ color: C.ink, fontSize: 17, fontWeight: "700", textDecorationLine: "underline" }}>{capitalise(x.name, locale)}</Text>
               {x.snapshot.verdict ? <Text style={{ color: C.muted, fontSize: 12, fontWeight: "700" }}>{T.verdict[x.snapshot.verdict]}</Text> : null}
               <Text style={{ color: C.ink, fontSize: 14 }}>{L.atSave}: <Text style={{ color: C.gold, fontWeight: "800" }}>{money(x)}</Text> {L.perSale}</Text>
               <Text style={{ color: C.muted, fontSize: 12 }}>{L.savedOn(new Date(x.created_at).toLocaleDateString(locale === "tr" ? "tr-TR" : "en-GB"))}</Text>

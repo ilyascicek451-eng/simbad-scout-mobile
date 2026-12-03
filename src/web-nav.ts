@@ -66,3 +66,9 @@ export const BACK_SCRIPT = `(function(){var h=location.href;history.back();setTi
 export function isNewNotificationTap(id: string | null | undefined, handled: string | null): boolean {
   return !!id && id !== handled;
 }
+
+/** Open announcement links from device notifications and keep other notifications in the inbox. */
+export function notificationPath(path: unknown): string {
+  return typeof path === "string" && /^\/notifications\/announcements\/[a-f0-9-]{36}\?via=push$/.test(path)
+    ? path : "/notifications";
+}

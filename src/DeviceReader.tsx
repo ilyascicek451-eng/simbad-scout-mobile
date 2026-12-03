@@ -2,7 +2,7 @@ import React, { forwardRef, useCallback, useEffect, useImperativeHandle, useRef,
 import { View } from "react-native";
 import { WebView } from "react-native-webview";
 import {
-  PAGE_TIMEOUT_MS, ReadQueue, extractionScript, failure, navigationAllowed, parseExtracted, replyFor,
+  HTTP_GRACE_MS, PAGE_TIMEOUT_MS, ReadQueue, extractionScript, failure, interimPage, navigationAllowed, parseExtracted, replyFor,
   type PageReply, type ReadRequest,
 } from "./device-reader";
 
@@ -21,6 +21,7 @@ export const DeviceReader = forwardRef<DeviceReaderHandle, { onReply: (reply: Pa
   const [task, setTask] = useState<ReadRequest | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pacing = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const httpError = useRef<ReturnType<typeof setTimeout> | null>(null);   // an error status waiting to see if the page moves on
   const reply = useRef(onReply);
   reply.current = onReply;
 
@@ -38,6 +39,7 @@ export const DeviceReader = forwardRef<DeviceReaderHandle, { onReply: (reply: Pa
   const done = useCallback((answer: PageReply) => {
     if (queue.current?.id !== answer.id) return;          // already answered (timeout raced the page)
     if (timer.current) { clearTimeout(timer.current); timer.current = null; }
+    if (httpError.current) { clearTimeout(httpError.current); httpError.current = null; }
     queue.finish(answer.id);
     setTask(null);
     reply.current(answer);
@@ -76,13 +78,18 @@ export const DeviceReader = forwardRef<DeviceReaderHandle, { onReply: (reply: Pa
         originWhitelist={["https://*"]} focusable={false}
         onShouldStartLoadWithRequest={req => navigationAllowed(req.url, task.domain)}
         onFileDownload={() => undefined}
-        injectedJavaScript={extractionScript(task.cards)}
+        injectedJavaScript={extractionScript(task.cards, task.ready)}
         onMessage={event => {
           const page = parseExtracted(event.nativeEvent.data);
-          if (page) done(replyFor(task, page));
+          if (page && !interimPage(httpError.current !== null, page)) done(replyFor(task, page));
         }}
         onError={() => done(failure(task.id, "failed"))}
-        onHttpError={event => done(failure(task.id, [401, 403, 429, 503].includes(event.nativeEvent.statusCode) ? "blocked" : "failed"))}
+        onHttpError={event => {
+          // not final yet: the site's own script may load the real page next (the script is injected again there)
+          if (httpError.current) return;
+          const reason = [401, 403, 429, 503].includes(event.nativeEvent.statusCode) ? "blocked" : "failed";
+          httpError.current = setTimeout(() => done(failure(task.id, reason)), HTTP_GRACE_MS);
+        }}
         onRenderProcessGone={() => done(failure(task.id, "failed"))} />
     </View>
   );

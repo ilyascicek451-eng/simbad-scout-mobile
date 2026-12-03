@@ -12,7 +12,7 @@ import { createVideoShare, VIDEO_SHARE_CAPABILITY } from "./video-share";
 import * as Notifications from "expo-notifications";
 import { registerPushDevice } from "./push";
 import * as SecureStore from "expo-secure-store";
-import { BACK_SCRIPT, NAV_SCRIPT, backAction, isNewNotificationTap, parseNav, pushPath, restorable, trackable } from "./web-nav";
+import { BACK_SCRIPT, NAV_SCRIPT, backAction, isNewNotificationTap, notificationPath, parseNav, pushPath, restorable, trackable } from "./web-nav";
 
 const LAST_PATH = "simbad.last_path";
 const LAST_AT = "simbad.last_path_at";
@@ -82,7 +82,7 @@ export function WebShell({ onSignedOut, t }: { onSignedOut: () => void; t: Dict 
   const [ready, setReady] = useState(false);
   useEffect(() => {
     if (!ready) return;
-    void registerPushDevice();
+    void registerPushDevice(t.notifications);
     // A notification tap opens the notification page ONCE. After that the phone may still report the same tap
     // (reopening from the recent apps list); without this check the app always opened on the notification page.
     const open = async (response: Notifications.NotificationResponse | null) => {
@@ -91,7 +91,8 @@ export function WebShell({ onSignedOut, t }: { onSignedOut: () => void; t: Dict 
       try { handled = await SecureStore.getItemAsync(LAST_NOTIFICATION); } catch { /* none */ }
       if (!isNewNotificationTap(id, handled)) return false;
       void SecureStore.setItemAsync(LAST_NOTIFICATION, id as string).catch(() => undefined);
-      ref.current?.injectJavaScript('window.location.assign("/notifications"); true;');
+      const path = notificationPath(response?.notification.request.content.data?.path);
+      ref.current?.injectJavaScript(`window.location.assign(${JSON.stringify(path)}); true;`);
       return true;
     };
     const sub = Notifications.addNotificationResponseReceivedListener(response => {
@@ -113,7 +114,7 @@ export function WebShell({ onSignedOut, t }: { onSignedOut: () => void; t: Dict 
       } catch { /* nothing saved */ }
     })();
     return () => sub.remove();
-  }, [ready]);
+  }, [ready, t.notifications]);
 
   useEffect(() => {
     const sub = BackHandler.addEventListener("hardwareBackPress", () => {

@@ -7,7 +7,9 @@
 // on the phone, and a request from any page that is not Scout's own origin is refused.
 //
 // Bridge (fixed, shared with the web side):
-//   web → native   {type:"scout.device.read", id, url, cards, domain}
+//   web → native   {type:"scout.device.read", id, url, cards, domain, ready?}
+//     ready: a pattern the page's visible text shows once its results are drawn (pages that fill in late, e.g. ad
+//     libraries); the reader waits for it (at most MAX_READY_POLLS) instead of reading the empty frame
 //   native → web   {type:"scout.device.page", id, ok:true, url, html} | {type:"scout.device.page", id, ok:false, reason}
 //   hidden page → native   {type:"scout.device.extracted", html, url, title}
 
@@ -22,9 +24,15 @@ export const MAX_HTML_CHARS = 1_500_000;
 export const MAX_CARDS = 60;
 export const SETTLE_MS = 1200;
 export const POLL_MS = 500;
+// Some sites answer first with a short error-status page whose own script then loads the real page (proved for
+// Meta's Ad Library, 3 Dec: 403 with 481 bytes, then 200). An error status is therefore final only if nothing
+// better arrives within HTTP_GRACE_MS; a page smaller than INTERIM_MAX_CHARS seen after it is that first page.
+export const HTTP_GRACE_MS = 9000;
+export const INTERIM_MAX_CHARS = 3000;
+export const MAX_READY_POLLS = 30;       // with ``ready``: 1.2 s + 30 × 0.5 s + 0.5 s ≈ 17 s, still inside PAGE_TIMEOUT_MS
 export const MAX_POLLS = 16;             // 1.2 s + 16 × 0.5 s + 0.5 s ≈ 10 s, well inside PAGE_TIMEOUT_MS
 
-export type ReadRequest = { id: string; url: string; cards: string; domain: string };
+export type ReadRequest = { id: string; url: string; cards: string; domain: string; ready: string };
 export type FailReason = "timeout" | "blocked" | "refused" | "failed";
 export type PageReply =
   | { type: typeof PAGE_TYPE; id: string; ok: true; url: string; html: string }
@@ -32,7 +40,7 @@ export type PageReply =
 export type Extracted = { html: string; url: string; title: string };
 
 /** Runs before our own pages load: the web app sees that this shell can read pages on the device. */
-export const CAPABILITY_SCRIPT = "window.__SCOUT_DEVICE_READER__ = 1; true;";
+export const CAPABILITY_SCRIPT = "window.__SCOUT_DEVICE_READER__ = 2; true;"   // 2: understands ``ready``;
 
 const HOSTNAME = /^(?=.{4,120}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24}$/;
 const ID = /^[A-Za-z0-9_.:-]{1,120}$/;
@@ -49,7 +57,8 @@ export function parseReadRequest(raw: unknown): ReadRequest | null {
   if (typeof m.url !== "string" || m.url.length > 2000) return null;
   if (typeof m.domain !== "string") return null;
   const cards = typeof m.cards === "string" ? m.cards.slice(0, 600) : "";
-  return { id: m.id, url: m.url, cards, domain: m.domain.toLowerCase() };
+  const ready = typeof m.ready === "string" && m.ready.length <= 200 ? m.ready : "";
+  return { id: m.id, url: m.url, cards, domain: m.domain.toLowerCase(), ready };
 }
 
 export function sameOrigin(url: string | null | undefined, appUrl: string): boolean {
@@ -150,11 +159,13 @@ export function safeLiteral(value: unknown): string {
 }
 
 /** The script the hidden WebView runs after the page loaded: keep only public product facts, then report back. */
-export function extractionScript(cards: string): string {
+export function extractionScript(cards: string, ready = ""): string {
   return `(function () {
   if (window.__scoutExtracting) { return; }
   window.__scoutExtracting = true;
   var CARDS = ${safeLiteral(cards)};
+  var READY = null;
+  try { if (${safeLiteral(ready)}) { READY = new RegExp(${safeLiteral(ready)}, "i"); } } catch (e) { READY = null; }
   var MAX = ${MAX_HTML_CHARS}, MAX_CARDS = ${MAX_CARDS};
   function send(html) {
     try {
@@ -219,12 +230,28 @@ export function extractionScript(cards: string): string {
     var n = 0;
     try { n = document.body.getElementsByTagName("a").length + document.body.getElementsByTagName("img").length; } catch (e) {}
     polls++;
+    if (READY) {
+      // a page that draws its results late: wait until its own text shows them and the page has stopped growing;
+      // a small scroll now and then makes it load what it only loads when looked at
+      var seen = false;
+      try { seen = READY.test(document.body.innerText || ""); } catch (e) {}
+      if ((seen && n === last) || polls >= ${MAX_READY_POLLS}) { run(); return; }
+      try { window.scrollTo(0, polls % 2 ? 900 : 0); } catch (e) {}
+      last = n;
+      setTimeout(settle, ${POLL_MS});
+      return;
+    }
     if ((n > 20 && n === last) || polls >= ${MAX_POLLS}) { run(); return; }
     last = n;
     setTimeout(settle, ${POLL_MS});
   }
   setTimeout(settle, ${SETTLE_MS});
 })(); true;`;
+}
+
+/** After an error status: is this extracted page only the short first page (so the reader keeps waiting)? */
+export function interimPage(sawHttpError: boolean, page: Extracted): boolean {
+  return sawHttpError && page.html.length < INTERIM_MAX_CHARS;
 }
 
 /** A message from the hidden WebView → the extracted page, or null. */

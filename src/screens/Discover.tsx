@@ -1,3 +1,4 @@
+import { capitalise } from "../capitalise";
 import { Linked } from "../components/Linked";
 import React, { useEffect, useState } from "react";
 import { Image, Linking, Pressable, Text, TextInput, View } from "react-native";
@@ -43,8 +44,9 @@ type Result = { items: Item[]; sources: string[]; fx_source: string; market_curr
     cheapest: number | null } | null };
 
 const TONE: Record<string, { bg: string; fg: string }> = {
-  worth_testing: { bg: "#2E5A3C", fg: "#E6F4EA" }, thin: { bg: "#5A4A1E", fg: "#FFF1C9" },
-  loss: { bg: "#4A2633", fg: "#FBE3EA" }, no_price: { bg: C.line, fg: C.ink }, no_supplier: { bg: C.line, fg: C.ink },
+  // one neutral look for every label: the label states a number, it is not a verdict (owner, 1 Dec)
+  worth_testing: { bg: C.line, fg: C.ink }, thin: { bg: C.line, fg: C.ink },
+  loss: { bg: C.line, fg: C.ink }, no_price: { bg: C.line, fg: C.ink }, no_supplier: { bg: C.line, fg: C.ink },
   pending: { bg: C.line, fg: C.ink }, supply_unknown: { bg: C.line, fg: C.ink },
 };
 
@@ -296,7 +298,7 @@ export function DiscoverScreen({ locale, org, nav, params = {}, setBack }: { loc
   const cname = countryName(locale, country);
   const fx = data.display_currency === data.market_currency ? data.fx_source
     : `1 ${data.market_currency} = ${data.rate_market_to_display.toFixed(2)} ${data.display_currency} (${data.fx_source})`;
-  const nameOf = (i: Item) => locale === "tr" ? i.name : i.query.replace(/\b\w/g, c => c.toUpperCase());
+  const nameOf = (i: Item) => capitalise(locale === "tr" ? i.name : i.query, locale);
   const summary = (i: Item) => T.summary(i.verdict, M.main(i.profit), M.main(i.break_even_price));
   const cur = item ? data.items.find(i => i.id === item) : undefined;
   const source = label ? "photo" : link ? "link" : typed ? "typed" : "area";
@@ -458,7 +460,7 @@ export function DiscoverScreen({ locale, org, nav, params = {}, setBack }: { loc
                 {o.image ? <Image source={{ uri: o.image }} style={{ width: 60, height: 60, borderRadius: 8, backgroundColor: "#fff" }} /> : null}
                 <View style={{ flex: 1 }}>
                   <Text style={{ color: C.gold, fontWeight: "800" }}>{cny(o.price_cny)} <Text style={{ color: C.muted, fontWeight: "400" }}>≈ {cnyLocal(o.price_cny)}</Text></Text>
-                  <Text numberOfLines={2} style={{ color: C.ink, fontSize: 14 }}>{o.title}</Text>
+                  <Text numberOfLines={2} style={{ color: C.ink, fontSize: 14 }}>{capitalise(o.title, locale)}</Text>
                   <Text style={{ color: C.muted, fontSize: 12 }}>{[o.sold && T.factorySold(o.sold), o.repurchase && T.factoryRepeat(o.repurchase), o.city,
                     o.factory_checked && T.factoryChecked].filter(Boolean).join(" · ")}</Text>
                 </View>
@@ -517,7 +519,7 @@ export function DiscoverScreen({ locale, org, nav, params = {}, setBack }: { loc
               {o.image ? <Image source={{ uri: o.image }} style={{ width: 60, height: 60, borderRadius: 8, backgroundColor: "#fff" }} /> : null}
               <View style={{ flex: 1 }}>
                 <Text style={{ color: C.gold, fontWeight: "800" }}>{n === 0 ? "🏆 " : ""}{M.main(o.price)}</Text>
-                <Text numberOfLines={2} style={{ color: C.ink, fontSize: 14 }}>{o.name}</Text>
+                <Text numberOfLines={2} style={{ color: C.ink, fontSize: 14 }}>{capitalise(o.name, locale)}</Text>
               </View>
               <Text style={{ color: C.gold, alignSelf: "center" }}>↗</Text>
             </Pressable>))}
@@ -534,7 +536,7 @@ export function DiscoverScreen({ locale, org, nav, params = {}, setBack }: { loc
                 {o.image ? <Image source={{ uri: o.image }} style={{ width: 60, height: 60, borderRadius: 8, backgroundColor: "#fff" }} /> : null}
                 <View style={{ flex: 1 }}>
                   <Text style={{ color: C.gold, fontWeight: "800" }}>¥{o.price_cny}{factory.data!.rate_cny_to_display ? ` ≈ ${new Intl.NumberFormat(locale === "tr" ? "tr-TR" : "en-GB", { style: "currency", currency: data.display_currency, maximumFractionDigits: data.display_currency === "TRY" ? 0 : 2 }).format(o.price_cny * factory.data!.rate_cny_to_display)}` : ""}</Text>
-                  <Text numberOfLines={2} style={{ color: C.ink, fontSize: 14 }}>{o.title}</Text>
+                  <Text numberOfLines={2} style={{ color: C.ink, fontSize: 14 }}>{capitalise(o.title, locale)}</Text>
                 </View>
                 <Text style={{ color: C.gold, alignSelf: "center" }}>↗</Text>
               </Pressable>))}

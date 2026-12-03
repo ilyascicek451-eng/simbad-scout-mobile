@@ -1,3 +1,4 @@
+import { capitalise } from "../capitalise";
 import { Linked } from "../components/Linked";
 import React, { useEffect, useState } from "react";
 import { Image, Pressable, Text, View } from "react-native";
@@ -65,16 +66,16 @@ export function TodayScreen({ locale, org, nav, name }: { locale: Locale; org: O
         </View>
         {!hi.result ? <Loading text="…" /> : <P small muted>{data?.items.length ? H.todayHelp(data.scanned) : <Linked text={H.todayEmpty} nav={nav} />}</P>}
         {data?.items.map(i => (
-          <Pressable key={i.id} accessibilityRole="button" accessibilityLabel={`${locale === "tr" ? i.name : i.query}, ${T.verdict[i.verdict]}`}
+          <Pressable key={i.id} accessibilityRole="button" accessibilityLabel={`${capitalise(locale === "tr" ? i.name : i.query, locale)}, ${T.verdict[i.verdict]}`}
             onPress={() => find({ category: i.main ?? "any", ...(i.sub ? { sub: i.sub } : {}), go: "1", item: i.id })}
             style={({ pressed }) => ({ flexDirection: "row", gap: 12, padding: 12, borderRadius: 16, borderWidth: 2,
               borderColor: pressed ? C.gold : C.line, backgroundColor: pressed ? C.pick : C.panel })}>
             {i.image ? <Image source={{ uri: i.image }} style={{ width: 76, height: 76, borderRadius: 12, backgroundColor: "#fff" }} />
               : <View style={{ width: 76, height: 76, borderRadius: 12, borderWidth: 1, borderStyle: "dashed", borderColor: C.line }} />}
             <View style={{ flex: 1, gap: 4 }}>
-              <Text style={{ color: C.ink, fontSize: 16, fontWeight: "700" }}>{locale === "tr" ? i.name : i.query}</Text>
+              <Text style={{ color: C.ink, fontSize: 16, fontWeight: "700" }}>{capitalise(locale === "tr" ? i.name : i.query, locale)}</Text>
               <Text style={{ color: C.muted }}>{H.perSale}: <Text style={{ color: C.gold, fontWeight: "800" }}>{M ? M.main(i.profit) : "—"}</Text></Text>
-              <Text style={{ color: C.oktext, fontSize: 13, fontWeight: "700" }}>{T.verdict[i.verdict]}</Text>
+              <Text style={{ color: C.muted, fontSize: 13, fontWeight: "700" }}>{T.verdict[i.verdict]}</Text>
             </View>
           </Pressable>))}
         {hi.result && !data?.items.length ? <Pressable accessibilityRole="button" onPress={() => nav("discover")}

@@ -1,3 +1,4 @@
+import { capitalise } from "../capitalise";
 import { Linked } from "../components/Linked";
 import {Linking} from "react-native";
 import {AUTH_WEB_URL,googleSignIn} from "../google";
@@ -25,7 +26,7 @@ function OpportunityCard({ item, t, locale, nav, onWatch }: { item: Opportunity;
     [t.status, item.product_status, label(locale, item.product_status)],
   ];
   return (
-    <Card title={item.name}>
+    <Card title={capitalise(item.name, locale)}>
       {sc ? <P small muted>{t.score}: {sc.value}/100 · {t.confidence}: {sc.confidence}/100 · {sc.country_code}</P> : null}
       {rows.map(([name, tone, text]) => (
         <View key={name} style={s.row}><P small>{name}:</P><Badge tone={toneFor(tone)} text={text} /></View>
@@ -185,7 +186,7 @@ export function MarketScreen({ t, locale, org }: Props) {
         <Button title={t.start} onPress={start} disabled={query.trim().length < 3} />
       </Card>
       {!result ? <Loading text={t.loading} /> : !result.ok ? <Alert text={t.apiDown} /> : result.data.map(j => (
-        <Card key={j.id} title={j.query}>
+        <Card key={j.id} title={capitalise(j.query, locale)}>
           <View style={s.row}><P small>{j.target_country ?? "—"}</P><Badge tone={toneFor(j.status)} text={label(locale, j.status)} /></View>
           {explainJob(t, j) ? <P small><Linked text={explainJob(t, j)!} /></P> : null}
           <P small muted>{(j.result?.sources ?? []).map(x => `${x.source}: ${label(locale, x.outcome)}`).join(", ") || "—"}</P>
@@ -357,7 +358,7 @@ export function ProductScreen({ t, locale, org, params }: Props & { params: Reco
   const latest = scores.result?.ok ? scores.result.data[0] : undefined;
   return (
     <View style={{ gap: 12 }}>
-      <H1>{params.name ?? ""}</H1>
+      <H1>{capitalise(params.name ?? "", locale)}</H1>
       {message ? <Alert text={message} /> : null}
       <Button title={`${t.scoreNow} (US)`} onPress={scoreNow} />
       {!scores.result ? <Loading text={t.loading} /> : !latest ? <P muted>{t.notScored}</P> : (

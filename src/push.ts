@@ -11,11 +11,14 @@ Notifications.setNotificationHandler({
   }),
 });
 
-export async function registerPushDevice() {
+export async function registerPushDevice(channelLabel: string) {
   if (Platform.OS !== "android") return;
   try {
     await Notifications.setNotificationChannelAsync("scout", {
       name: "Scout", importance: Notifications.AndroidImportance.DEFAULT,
+    });
+    await Notifications.setNotificationChannelAsync("scout-announcements", {
+      name: channelLabel, importance: Notifications.AndroidImportance.HIGH, sound: "default",
     });
     let permission = await Notifications.getPermissionsAsync();
     if (!permission.granted && permission.canAskAgain) permission = await Notifications.requestPermissionsAsync();
