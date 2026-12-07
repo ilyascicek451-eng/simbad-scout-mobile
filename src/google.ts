@@ -5,7 +5,7 @@ import {Linking} from "react-native";
 import {API,api,saveToken} from "./api";
 import {GOOGLE_RETURN,base64url,parseGoogleReturn} from "./google-contract";
 const KEY="simbad_google_pending";
-export const AUTH_WEB_URL=(process.env.EXPO_PUBLIC_AUTH_WEB_URL||"https://app.130-61-212-91.sslip.io").replace(/\/+$/,"");
+export const AUTH_WEB_URL=(process.env.EXPO_PUBLIC_AUTH_WEB_URL||"https://simbadscout.com").replace(/\/+$/,"");
 type Pending={state:string;verifier:string;created:number;apiUrl:string;expectedUserId?:string};
 let active=false,initialChecked=false;
 let redeem:Promise<void>|null=null;

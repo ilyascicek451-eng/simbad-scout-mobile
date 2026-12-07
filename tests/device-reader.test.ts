@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  CAPABILITY_SCRIPT, HOST_INTERVAL_MS, HTTP_GRACE_MS, PAGE_TIMEOUT_MS, interimPage, MAX_HTML_CHARS, MAX_QUEUED, ReadQueue, acceptable, extractionScript, failure,
+  CAPABILITY_SCRIPT, HOST_INTERVAL_MS, HTTP_GRACE_MS, PAGE_TIMEOUT_MS, interimPage, MAX_ACTIVE, MAX_HTML_CHARS, MAX_QUEUED, ReadQueue, acceptable, extractionScript, failure,
   looksBlocked, navigationAllowed, parseExtracted, parseReadRequest, replyFor, replyScript, safeLiteral,
 } from "../src/device-reader.ts";
 
@@ -51,7 +51,7 @@ test("the hidden page may only stay on the task's site", () => {
   assert.equal(navigationAllowed("javascript:alert(1)", "trendyol.com"), false);
 });
 
-test("one page at a time, a short queue, and three seconds between pages of one site", () => {
+test("one page of a site at a time, a short queue, and three seconds between pages of one site", () => {
   let now = 1000;
   const q = new ReadQueue(() => now);
   assert.equal(q.next(), null);
@@ -95,7 +95,7 @@ test("the injected script cannot be broken out of by the selector", () => {
   assert.ok(script.trim().endsWith("true;"));
   for (const needle of ["application/ld+json", "__NEXT_DATA__", "scout.device.extracted", "removeAttribute(\"value\")", "password"])
     assert.ok(script.includes(needle), needle);
-  assert.ok(CAPABILITY_SCRIPT.startsWith("window.__SCOUT_DEVICE_READER__ = 2; true;"));
+  assert.ok(CAPABILITY_SCRIPT.startsWith("window.__SCOUT_DEVICE_READER__ = 3; true;"));
   assert.doesNotThrow(() => new Function("window", "document", "location", "setTimeout", extractionScript("", nasty)));
   assert.ok(!extractionScript("", nasty).includes("</script><script>alert(2)"));
 });
@@ -203,4 +203,26 @@ test("an error status is not final: the short first page is ignored, the real pa
   assert.equal(interimPage(true, real), false);
   assert.equal(interimPage(false, first), false);            // no error status seen: a small page is judged as before
   assert.ok(HTTP_GRACE_MS < PAGE_TIMEOUT_MS && HTTP_GRACE_MS >= 5000);
+});
+
+
+test("two pages at once when they are of different sites, never three", () => {
+  let now = 5000;
+  const q = new ReadQueue(() => now);
+  const other = (id: string, domain: string) => req({ id, url: `https://www.${domain}/ara?q=x`, domain });
+  for (const request of [req({ id: "t1" }), other("h1", "hepsiburada.com"), other("n1", "n11.com")]) assert.equal(q.offer(request), true);
+  const a = q.next(), b = q.next();
+  assert.ok(a && "request" in a && a.request.id === "t1");
+  assert.ok(b && "request" in b && b.request.id === "h1");                  // another site starts beside it
+  assert.equal(q.next(), null);                                            // the reader is full
+  assert.equal(MAX_ACTIVE, 2);
+  assert.deepEqual(q.running.map(r => r.id), ["t1", "h1"]);
+  assert.equal(q.isActive("h1"), true);
+  q.finish("t1");
+  const c = q.next();
+  assert.ok(c && "request" in c && c.request.id === "n1");
+  assert.equal(q.offer(req({ id: "t2" })), true);
+  q.finish("n1");
+  assert.deepEqual(q.next(), { waitMs: HOST_INTERVAL_MS });                // same site as t1: still paced
+  assert.deepEqual(q.clear().sort(), ["h1", "t2"]);
 });

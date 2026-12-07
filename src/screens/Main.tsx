@@ -294,10 +294,6 @@ export function SettingsScreen({ t, me, org, locale, onLocale, onOrg, onLogout, 
         <P small muted>{t.sec_intro}</P>
         <Button title={t.sec_open} onPress={() => nav("security")} />
       </Card>
-      <Card title={t.billing}>
-        <P small muted>{t.bl_intro}</P>
-        <Button title={t.bl_open} onPress={() => nav("billing")} />
-      </Card>
       <Card title="Google">
         <P small muted>{googleLinked?t.googleLinked:t.googleLinkHint}</P>
         {!googleLinked?<Button variant="secondary" title={t.googleLink} onPress={()=>{void Linking.openURL(AUTH_WEB_URL+"/settings");}}/>:null}

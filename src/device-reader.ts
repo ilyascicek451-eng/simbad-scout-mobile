@@ -18,6 +18,7 @@ export const PAGE_TYPE = "scout.device.page";
 export const EXTRACTED_TYPE = "scout.device.extracted";
 
 export const MAX_QUEUED = 3;
+export const MAX_ACTIVE = 2;              // pages open at once, always of different sites (3 Dec: one at a time took 7–8 s each)
 export const HOST_INTERVAL_MS = 3000;
 export const PAGE_TIMEOUT_MS = 20_000;
 export const MAX_HTML_CHARS = 1_500_000;
@@ -40,7 +41,7 @@ export type PageReply =
 export type Extracted = { html: string; url: string; title: string };
 
 /** Runs before our own pages load: the web app sees that this shell can read pages on the device. */
-export const CAPABILITY_SCRIPT = "window.__SCOUT_DEVICE_READER__ = 2; true;"   // 2: understands ``ready``;
+export const CAPABILITY_SCRIPT = "window.__SCOUT_DEVICE_READER__ = 3; true;"   // 2: understands ``ready`` · 3: reads two sites at once;
 
 const HOSTNAME = /^(?=.{4,120}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24}$/;
 const ID = /^[A-Za-z0-9_.:-]{1,120}$/;
@@ -89,10 +90,11 @@ export function navigationAllowed(url: string, domain: string): boolean {
   return url === "about:blank" || pageOnDomain(url, domain);
 }
 
-/** One page at a time, at most MAX_QUEUED waiting, HOST_INTERVAL_MS between two pages of the same site. */
+/** At most MAX_ACTIVE pages at a time and never two of one site, at most MAX_QUEUED waiting, HOST_INTERVAL_MS
+ *  between two pages of the same site. */
 export class ReadQueue {
   private waiting: ReadRequest[] = [];
-  private active: ReadRequest | null = null;
+  private active = new Map<string, ReadRequest>();
   private lastByHost = new Map<string, number>();
   private clock: () => number;
 
@@ -101,45 +103,52 @@ export class ReadQueue {
   /** false = refused (queue full or the same id is already known). */
   offer(request: ReadRequest): boolean {
     if (this.waiting.length >= MAX_QUEUED) return false;
-    if (this.active?.id === request.id || this.waiting.some(r => r.id === request.id)) return false;
+    if (this.active.has(request.id) || this.waiting.some(r => r.id === request.id)) return false;
     this.waiting.push(request);
     return true;
   }
 
-  get current(): ReadRequest | null { return this.active; }
+  /** The oldest running page, or null. */
+  get current(): ReadRequest | null { return this.active.values().next().value ?? null; }
+  isActive(id: string): boolean { return this.active.has(id); }
+  get running(): ReadRequest[] { return [...this.active.values()]; }
   get size(): number { return this.waiting.length; }
 
-  /** The next request that may start now; or how long to wait; or null when nothing is waiting / one is running. */
+  /** The next request that may start now; or how long to wait; or null when nothing is waiting, the reader is
+   *  full, or every waiting page is of a site that is being read right now. */
   next(): { request: ReadRequest } | { waitMs: number } | null {
-    if (this.active || this.waiting.length === 0) return null;
+    if (this.active.size >= MAX_ACTIVE || this.waiting.length === 0) return null;
+    const busy = new Set([...this.active.values()].map(r => r.domain));
     const now = this.clock();
     let shortest = Infinity;
     for (let i = 0; i < this.waiting.length; i++) {
+      if (busy.has(this.waiting[i].domain)) continue;
       const last = this.lastByHost.get(this.waiting[i].domain);
       const wait = last === undefined ? 0 : Math.max(0, last + HOST_INTERVAL_MS - now);
       if (wait === 0) {
         const [request] = this.waiting.splice(i, 1);
-        this.active = request;
+        this.active.set(request.id, request);
         this.lastByHost.set(request.domain, now);
         return { request };
       }
       shortest = Math.min(shortest, wait);
     }
-    return { waitMs: shortest };
+    return shortest === Infinity ? null : { waitMs: shortest };
   }
 
   /** The running page is done (whatever the outcome); pacing counts from now. */
   finish(id: string): void {
-    if (this.active?.id !== id) return;
-    this.lastByHost.set(this.active.domain, this.clock());
-    this.active = null;
+    const done = this.active.get(id);
+    if (!done) return;
+    this.lastByHost.set(done.domain, this.clock());
+    this.active.delete(id);
   }
 
   /** Drop everything (signed out / shell closed); returns the ids that never got an answer. */
   clear(): string[] {
-    const ids = [...(this.active ? [this.active.id] : []), ...this.waiting.map(r => r.id)];
+    const ids = [...this.active.keys(), ...this.waiting.map(r => r.id)];
     this.waiting = [];
-    this.active = null;
+    this.active.clear();
     return ids;
   }
 }

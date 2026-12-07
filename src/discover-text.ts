@@ -33,7 +33,7 @@ const TEXT_BASE = {
     confidence: { high: "Veri güveni yüksek", medium: "Veri güveni orta", low: "Veri güveni düşük", none: "Veri yok" } as Record<string, string>,
     confidenceHelp: (n: number) => `${n}/3 kaynaktan veri var: pazar fiyatı, tedarik maliyeti, ilgi.`,
     split: "Müşterinin ödediği para nereye gidiyor?", noPhoto: "Fotoğraf yok",
-    legend: { vat: "KDV", supply: "Ürün + kargo", ads: "Reklam", payment: "Kesinti", returns: "İade", keep: "Size kalan", loss: "Zarar" } as Record<string, string>,
+    legend: { vat: "KDV", supply: "Ürün + kargo", ads: "Reklam", payment: "Kesinti", returns: "İade", keep: "Size kalan", loss: "Net kâr" } as Record<string, string>,
     step: (n: number, total = 4) => `Adım ${n} / ${total}`,
     formTitle: "Ne tür ürün arıyorsunuz?", formHelp: "Kutulara dokunup seçin. Değiştirmezseniz en yaygın seçimle aranır.", formCountry: "Satacağınız ülke", formBudget: "Bütçe", formCategory: "Ürün alanı", formSub: "Alt alan", formPopular: "En çok seçilenler", formAll: "Bütün ülkeler", formGo: "Ürünleri bul", formGoing: "Ürünlere bakılıyor…", formOr: "ya da aklınızdaki ürünü bulun", formSearch: "Ara…",
     q1: "Nereye satacaksınız?", q1help: "Ürünü kimin alacağını seçin. Fiyat, kargo ve vergi buna göre hesaplanır.",
@@ -114,7 +114,7 @@ const TEXT_BASE = {
     poolHelp: (scanned: number, shown: number) => `Tedarikçi kataloğundaki ${scanned} ürünün içinden en iyi görünen ${shown} ürün aşağıda. Her birinin fotoğrafı, tedarikçisi ve kargo dahil maliyeti okundu.`,
     stores: (n: number) => `${n} mağaza bu ürünü tedarikçiden alıp satıyor`,
     change: "↺ Seçimleri değiştir", back: "‹ Bütün ürünler", perSale: "Bir satışta size kalan", rivals: "Rakip ilan sayısı", why: "Neden? Ayrıntıyı gör ›",
-    verdict: { worth_testing: "Marj %20 ve üstü", thin: "Kâr düşük", loss: "Masraflar fiyatın üstünde", no_price: "Pazar fiyatı bilinmiyor", no_supplier: "Tedarikçi bulunamadı", pending: "Hâlâ bakılıyor", supply_unknown: "Tedarikçi cevap vermedi" } as Record<string, string>,
+    verdict: { worth_testing: "Marj %20 ve üstü", thin: "Kâr düşük", loss: "Satış fiyatı eşiği", no_price: "Pazar fiyatı bilinmiyor", no_supplier: "Tedarikçi bulunamadı", pending: "Hâlâ bakılıyor", supply_unknown: "Tedarikçi cevap vermedi" } as Record<string, string>,
     summary: (v: string, profit: string, breakEven: string) => ({
       worth_testing: `Bir satışta yaklaşık ${profit} kalıyor.`,
       thin: `Bir satışta ${profit} kalıyor: kâr düşük.`,
@@ -126,7 +126,7 @@ const TEXT_BASE = {
     } as Record<string, string>)[v],
     h1: "1. Bir satışta ne kazanırsınız?", h2: "2. Okunan sayılar", h3: "3. Dikkat edilecekler", next: "Sıradaki adım",
     nextText: "Tedarikçinin teklifine bakın, beğenirseniz numune isteyin. Siz onaylamadan hiçbir şey satın alınmaz veya mağazaya eklenmez.",
-    showSupplier: "Tedarikçiyi göster ›", youKeep: "Size kalan", breakEven: "Zarar etmemek için en düşük satış fiyatı:",
+    showSupplier: "Tedarikçiyi göster ›", youKeep: "Size kalan", breakEven: "Masrafları karşılayan en düşük satış fiyatı",
     supplierProduct: "Tedarikçideki ürün:", original: "Özgün adı:",
     money: (l: MoneyLine, c: string): [string, string] => ({
       customer_pays: ["Müşteri öder", l.sample ? `Pazardaki ortalama fiyat: ${l.source ?? "eBay"} sitesinde bu ürünün ${l.sample} ilanının ortanca fiyatı (sitede toplam ${l.listings ?? "?"} ürün).` : `Pazardaki ortalama fiyat (${l.source ?? "eBay"}, ${l.listings ?? "?"} ilanın ortanca fiyatı).`],
@@ -163,7 +163,7 @@ const TEXT_BASE = {
     confidence: { high: "High data confidence", medium: "Medium data confidence", low: "Low data confidence", none: "No data" } as Record<string, string>,
     confidenceHelp: (n: number) => `Data from ${n} of 3 sources: market price, supply cost, interest.`,
     split: "Where the customer's money goes", noPhoto: "No photo",
-    legend: { vat: "VAT", supply: "Item + shipping", ads: "Ads", payment: "Fees", returns: "Returns", keep: "You keep", loss: "Loss" } as Record<string, string>,
+    legend: { vat: "VAT", supply: "Item + shipping", ads: "Ads", payment: "Fees", returns: "Returns", keep: "You keep", loss: "Net profit" } as Record<string, string>,
     step: (n: number, total = 4) => `Step ${n} of ${total}`,
     formTitle: "What kind of product are you looking for?", formHelp: "Tap the boxes to choose. If you change nothing, the most common choice is used.", formCountry: "Country you sell to", formBudget: "Budget", formCategory: "Product area", formSub: "Sub-area", formPopular: "Most chosen", formAll: "All countries", formGo: "Find products", formGoing: "Checking products…", formOr: "or find the product you have in mind", formSearch: "Search…",
     q1: "Where will you sell?", q1help: "Choose who will buy. Price, shipping and tax are calculated for that country.",
@@ -244,7 +244,7 @@ const TEXT_BASE = {
     poolHelp: (scanned: number, shown: number) => `The ${shown} best-looking of ${scanned} products in the supplier's catalogue. Each has a photo, a supplier and a cost including shipping.`,
     stores: (n: number) => `${n} stores sell this product from the supplier`,
     change: "↺ Change choices", back: "‹ All products", perSale: "You keep per sale", rivals: "Competing listings", why: "Why? See details ›",
-    verdict: { worth_testing: "Margin 20% or more", thin: "Low profit", loss: "Costs above the price", no_price: "Market price unknown", no_supplier: "No supplier found", pending: "Still checking", supply_unknown: "Supplier didn't answer" } as Record<string, string>,
+    verdict: { worth_testing: "Margin 20% or more", thin: "Low profit", loss: "Selling price threshold", no_price: "Market price unknown", no_supplier: "No supplier found", pending: "Still checking", supply_unknown: "Supplier didn't answer" } as Record<string, string>,
     summary: (v: string, profit: string, breakEven: string) => ({
       worth_testing: `About ${profit} left per sale.`,
       thin: `${profit} left per sale: low profit.`,
@@ -256,7 +256,7 @@ const TEXT_BASE = {
     } as Record<string, string>)[v],
     h1: "1. What do you earn per sale?", h2: "2. The numbers that were read", h3: "3. Watch out for", next: "Next step",
     nextText: "Check the supplier's offer and order a sample if you like it. Nothing is bought or added to your store without your approval.",
-    showSupplier: "Show supplier ›", youKeep: "You keep", breakEven: "Lowest price to break even:",
+    showSupplier: "Show supplier ›", youKeep: "You keep", breakEven: "Lowest selling price that covers costs",
     supplierProduct: "Supplier's product:", original: "Original title:",
     money: (l: MoneyLine, c: string): [string, string] => ({
       customer_pays: ["Customer pays", l.sample ? `Typical market price: median of ${l.sample} listings of this product on ${l.source ?? "eBay"} (${l.listings ?? "?"} products on the site).` : `Typical market price (${l.source ?? "eBay"} median of ${l.listings ?? "?"} listings).`],

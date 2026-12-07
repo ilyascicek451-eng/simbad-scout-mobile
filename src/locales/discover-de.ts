@@ -9,7 +9,7 @@ export const de: Partial<DiscoverText> = {
   confidence: { high: "Hohe Datenverlässlichkeit", medium: "Mittlere Datenverlässlichkeit", low: "Geringe Datenverlässlichkeit", none: "Keine Daten" },
   confidenceHelp: (n: number) => `Daten aus ${n} von 3 Quellen: Marktpreis, Beschaffungskosten, Interesse.`,
   split: "Wohin das Geld des Kunden geht", noPhoto: "Kein Foto",
-  legend: { vat: "MwSt.", supply: "Ware + Versand", ads: "Werbung", payment: "Gebühren", returns: "Retouren", keep: "Dir bleibt", loss: "Verlust" },
+  legend: { vat: "MwSt.", supply: "Ware + Versand", ads: "Werbung", payment: "Gebühren", returns: "Retouren", keep: "Dir bleibt", loss: "Nettogewinn" },
   step: (n: number, total = 4) => `Schritt ${n} von ${total}`,
   formTitle: "Was für ein Produkt suchst du?", formHelp: "Tippe auf die Kästchen, um zu wählen. Wenn du nichts änderst, wird die häufigste Wahl genommen.", formCountry: "Land, in das du verkaufst", formBudget: "Budget", formCategory: "Produktbereich", formSub: "Unterbereich", formPopular: "Am häufigsten gewählt", formAll: "Alle Länder", formGo: "Produkte finden", formGoing: "Produkte werden geprüft…", formOr: "oder finde das Produkt, an das du denkst", formSearch: "Suchen…",
   q1: "Wo verkaufst du?", q1help: "Wähle, wer kaufen soll. Preis, Versand und Steuern werden für dieses Land berechnet.",
@@ -90,7 +90,7 @@ export const de: Partial<DiscoverText> = {
   poolHelp: (scanned: number, shown: number) => `Die ${shown} vielversprechendsten von ${scanned} Produkten im Katalog des Lieferanten. Jedes hat ein Foto, einen Lieferanten und Kosten inklusive Versand.`,
   stores: (n: number) => `${n} Shops verkaufen dieses Produkt des Lieferanten`,
   change: "↺ Auswahl ändern", back: "‹ Alle Produkte", perSale: "Dir bleibt pro Verkauf", rivals: "Konkurrenzangebote", why: "Warum? Details ansehen ›",
-  verdict: { worth_testing: "Marge 20 % oder mehr", thin: "Niedriger Gewinn", loss: "Kosten über dem Preis", no_price: "Marktpreis unbekannt", no_supplier: "Kein Lieferant gefunden", pending: "Wird noch geprüft", supply_unknown: "Lieferant hat nicht geantwortet" },
+  verdict: { worth_testing: "Marge 20 % oder mehr", thin: "Niedriger Gewinn", loss: "Verkaufspreisschwelle", no_price: "Marktpreis unbekannt", no_supplier: "Kein Lieferant gefunden", pending: "Wird noch geprüft", supply_unknown: "Lieferant hat nicht geantwortet" },
   summary: (v: string, profit: string, breakEven: string) => ({
     worth_testing: `Pro Verkauf bleiben etwa ${profit}.`,
     thin: `Pro Verkauf bleiben ${profit}: niedriger Gewinn.`,
@@ -102,7 +102,7 @@ export const de: Partial<DiscoverText> = {
   } as Record<string, string>)[v],
   h1: "1. Was verdienst du pro Verkauf?", h2: "2. Die gelesenen Zahlen", h3: "3. Achte auf", next: "Nächster Schritt",
   nextText: "Prüfe das Angebot des Lieferanten und bestelle ein Muster, wenn es dir gefällt. Ohne deine Freigabe wird nichts gekauft oder deinem Shop hinzugefügt.",
-  showSupplier: "Lieferant anzeigen ›", youKeep: "Dir bleibt", breakEven: "Mindestpreis ohne Verlust:",
+  showSupplier: "Lieferant anzeigen ›", youKeep: "Dir bleibt", breakEven: "Niedrigster kostendeckender Verkaufspreis",
   supplierProduct: "Produkt des Lieferanten:", original: "Originaltitel:",
   money: (l: MoneyLine, c: string): [string, string] => ({
     customer_pays: ["Kunde zahlt", l.sample ? `Typischer Marktpreis: Median aus ${l.sample} Angeboten dieses Produkts bei ${l.source ?? "eBay"} (${l.listings ?? "?"} Produkte auf der Seite).` : `Typischer Marktpreis (Median bei ${l.source ?? "eBay"} aus ${l.listings ?? "?"} Angeboten).`],

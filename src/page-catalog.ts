@@ -12,22 +12,22 @@ const descriptions = (tr: string, en: string): Record<Locale, string> =>
 type PageTuple = [string, string | undefined, string, Record<Locale, string>, string, string, string[]];
 const PAGES: Page[] = ([
   ["/", "home", "🏠", langs("Bugün", "Today", "Hoy", "Heute", "Aujourd’hui", "Hoje", "Oggi"), "Öne çıkan ürünler ve sıradaki adım.", "Highlights and your next step.", ["ana sayfa", "home"]],
-  ["/discover", "discover", "🔍", langs("Ürün bul", "Find products", "Buscar productos", "Produkte finden", "Trouver des produits", "Encontrar produtos", "Trova prodotti"), "Satılacak ürün ve kâr hesabı.", "Products to sell and profit.", ["urun", "product", "search", "ara"]],
+  ["/discover", "discover", "🔍", langs("Ürün bul", "Find products", "Buscar productos", "Produkte finden", "Trouver des produits", "Encontrar produtos", "Trova prodotti"), "Satılacak ürün ve kâr hesabı.", "Products to sell and profit.", ["urun", "product", "search", "ara", "arastir", "trend", "trendler", "firsat", "opportunities"]],
   ["/supply", "supply", "🏭", langs("Tedarik", "Supply", "Suministro", "Beschaffung", "Approvisionnement", "Fornecimento", "Fornitura"), "Sipariş ve stok takibi.", "Orders and stock tracking.", ["tedarikci", "supplier", "stok", "order", "cj"]],
   ["/store", "store", "🏪", langs("Mağazam", "My store", "Mi tienda", "Mein Shop", "Ma boutique", "Minha loja", "Il mio negozio"), "Ürünler ve onay bekleyen işlemler.", "Products and actions awaiting approval.", ["magaza", "shopify", "sales"]],
   ["/store/wizard", "storeWizard", "🪄", langs("Mağaza Sihirbazı", "Store Wizard", "Asistente de tienda", "Shop-Assistent", "Assistant de boutique", "Assistente da loja", "Assistente del negozio"), "Tara, düzeltmeleri hazırla ve onayla.", "Scan, prepare fixes and approve.", ["sihirbaz", "wizard", "duzelt", "fix"]],
   ["/store/ebay", "ebay", "📦", langs("eBay aktarımı", "eBay export", "Exportar a eBay", "eBay-Export", "Export eBay", "Exportação eBay", "Esportazione eBay"), "Ürünleri toplu tara ve yayımla.", "Scan and publish products in bulk.", ["ebay", "aktar", "export"]],
   ["/marketing", "marketing", "📣", langs("Pazarlama", "Marketing", "Marketing", "Marketing", "Marketing", "Marketing", "Marketing"), "Tanıtım için sıradaki iş.", "Your next promotion task.", ["sosyal", "social"]],
   ["/ads", "ads", "📢", langs("Reklamlarım", "My ads", "Mis anuncios", "Meine Anzeigen", "Mes publicités", "Meus anúncios", "I miei annunci"), "Sonuç ve sıradaki adım.", "Results and the next step.", ["reklam", "campaign", "meta"]],
-  ["/list", "list", "⭐", langs("Listem", "My list", "Mi lista", "Meine Liste", "Ma liste", "Minha lista", "La mia lista"), "Kaydettiğiniz ürünler.", "Your saved products.", ["kaydet", "saved", "sample"]],
+  ["/list", "list", "⭐", langs("Listem", "My list", "Mi lista", "Meine Liste", "Ma liste", "Minha lista", "La mia lista"), "Kaydettiğiniz ürünler.", "Your saved products.", ["kaydet", "saved", "sample", "gecmis", "history"]],
   ["/assistant", "assistant", "💬", langs("Sor", "Ask", "Preguntar", "Fragen", "Demander", "Perguntar", "Chiedi"), "Takıldığınız her şeyi sorun.", "Ask anything.", ["asistan", "help", "yardim"]],
   ["/connections", "connections", "🔗", langs("Bağlantılar", "Connections", "Conexiones", "Verbindungen", "Connexions", "Conexões", "Connessioni"), "Google, Meta ve CJ hesapları.", "Google, Meta and CJ accounts.", ["baglanti", "connect", "google", "hesap"]],
   ["/competitors", undefined, "🏁", langs("Rakipler", "Competitors", "Competidores", "Konkurrenten", "Concurrents", "Concorrentes", "Concorrenti"), "Rakip ürünler.", "Competing products.", ["rakip"]],
-  ["/trends", undefined, "📈", langs("Trendler", "Trends", "Tendencias", "Trends", "Tendances", "Tendências", "Tendenze"), "Yükselen ilgi.", "Rising interest.", ["trend"]],
+  ["/discover/interest", undefined, "📈", langs("Trendler", "Trends", "Tendencias", "Trends", "Tendances", "Tendências", "Tendenze"), "Yükselen ilgi.", "Rising interest.", ["trend"]],
   ["/taxes", undefined, "🧾", langs("KDV", "VAT", "IVA", "MwSt", "TVA", "IVA", "IVA"), "KDV hesaplama.", "VAT calculator.", ["vergi", "tax"]],
-  ["/reports", "reports", "📄", langs("Raporlar", "Reports", "Informes", "Berichte", "Rapports", "Relatórios", "Rapporti"), "Kaydedilmiş raporlar.", "Saved reports.", ["rapor"]],
-  ["/opportunities", "opportunities", "🎯", langs("Fırsatlar", "Opportunities", "Oportunidades", "Chancen", "Opportunités", "Oportunidades", "Opportunità"), "En iyi ürünler.", "The best products.", ["firsat"]],
-  ["/my-research", undefined, "🗂️", langs("Araştırmalarım", "My research", "Mis investigaciones", "Meine Recherchen", "Mes recherches", "Minhas pesquisas", "Le mie ricerche"), "Araştırma geçmişi.", "Research history.", ["arastirma", "research"]],
+  ["/list?view=reports", "reports", "📄", langs("Raporlar", "Reports", "Informes", "Berichte", "Rapports", "Relatórios", "Rapporti"), "Kaydedilmiş raporlar.", "Saved reports.", ["rapor"]],
+  ["/discover/recommendations", "opportunities", "🎯", langs("Fırsatlar", "Opportunities", "Oportunidades", "Chancen", "Opportunités", "Oportunidades", "Opportunità"), "En iyi ürünler.", "The best products.", ["firsat"]],
+  ["/list?view=research", undefined, "🗂️", langs("Araştırmalarım", "My research", "Mis investigaciones", "Meine Recherchen", "Mes recherches", "Minhas pesquisas", "Le mie ricerche"), "Araştırma geçmişi.", "Research history.", ["arastirma", "research"]],
 ] as PageTuple[]).map(([href, screen, icon, names, tr, en, aliases]) => ({ href, screen, icon, names, desc: descriptions(tr, en), aliases }));
 
 export function normalize(text: string): string {

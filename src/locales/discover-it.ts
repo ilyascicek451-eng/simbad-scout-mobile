@@ -9,7 +9,7 @@ export const it: Partial<DiscoverText> = {
   confidence: { high: "Affidabilità dei dati alta", medium: "Affidabilità dei dati media", low: "Affidabilità dei dati bassa", none: "Nessun dato" },
   confidenceHelp: (n: number) => `Dati da ${n} fonti su 3: prezzo di mercato, costo di fornitura, interesse.`,
   split: "Dove vanno i soldi del cliente", noPhoto: "Nessuna foto",
-  legend: { vat: "IVA", supply: "Articolo + spedizione", ads: "Pubblicità", payment: "Commissioni", returns: "Resi", keep: "Ti resta", loss: "Perdita" },
+  legend: { vat: "IVA", supply: "Articolo + spedizione", ads: "Pubblicità", payment: "Commissioni", returns: "Resi", keep: "Ti resta", loss: "Profitto netto" },
   step: (n: number, total = 4) => `Passo ${n} di ${total}`,
   formTitle: "Che tipo di prodotto cerchi?", formHelp: "Tocca le caselle per scegliere. Se non cambi nulla, usiamo la scelta più comune.", formCountry: "Paese in cui vendi", formBudget: "Budget", formCategory: "Settore", formSub: "Sottosettore", formPopular: "I più scelti", formAll: "Tutti i paesi", formGo: "Trova prodotti", formGoing: "Controllo dei prodotti…", formOr: "oppure trova il prodotto che hai in mente", formSearch: "Cerca…",
   q1: "Dove venderai?", q1help: "Scegli chi comprerà. Prezzo, spedizione e tasse vengono calcolati per quel paese.",
@@ -90,7 +90,7 @@ export const it: Partial<DiscoverText> = {
   poolHelp: (scanned: number, shown: number) => `I ${shown} più promettenti tra ${scanned} prodotti del catalogo del fornitore. Ognuno ha foto, fornitore e costo con spedizione.`,
   stores: (n: number) => `${n} negozi vendono questo prodotto del fornitore`,
   change: "↺ Modifica le scelte", back: "‹ Tutti i prodotti", perSale: "Ti resta per vendita", rivals: "Inserzioni dei concorrenti", why: "Perché? Vedi i dettagli ›",
-  verdict: { worth_testing: "Margine del 20% o più", thin: "Profitto basso", loss: "Costi sopra il prezzo", no_price: "Prezzo di mercato sconosciuto", no_supplier: "Nessun fornitore", pending: "Ancora in controllo", supply_unknown: "Il fornitore non ha risposto" },
+  verdict: { worth_testing: "Margine del 20% o più", thin: "Profitto basso", loss: "Soglia del prezzo di vendita", no_price: "Prezzo di mercato sconosciuto", no_supplier: "Nessun fornitore", pending: "Ancora in controllo", supply_unknown: "Il fornitore non ha risposto" },
   summary: (v: string, profit: string, breakEven: string) => ({
     worth_testing: `Restano circa ${profit} per vendita.`,
     thin: `Restano ${profit} per vendita: profitto basso.`,
@@ -102,7 +102,7 @@ export const it: Partial<DiscoverText> = {
   } as Record<string, string>)[v],
   h1: "1. Quanto guadagni per vendita?", h2: "2. I numeri letti", h3: "3. Attenzione a", next: "Prossimo passo",
   nextText: "Controlla l’offerta del fornitore e ordina un campione se ti convince. Nulla viene acquistato o aggiunto al tuo negozio senza la tua approvazione.",
-  showSupplier: "Mostra fornitore ›", youKeep: "Ti resta", breakEven: "Prezzo minimo per non perdere:",
+  showSupplier: "Mostra fornitore ›", youKeep: "Ti resta", breakEven: "Prezzo di vendita minimo che copre i costi",
   supplierProduct: "Prodotto del fornitore:", original: "Titolo originale:",
   money: (l: MoneyLine, c: string): [string, string] => ({
     customer_pays: ["Il cliente paga", l.sample ? `Prezzo di mercato tipico: mediana di ${l.sample} inserzioni di questo prodotto su ${l.source ?? "eBay"} (${l.listings ?? "?"} prodotti sul sito).` : `Prezzo di mercato tipico (mediana su ${l.source ?? "eBay"} di ${l.listings ?? "?"} inserzioni).`],

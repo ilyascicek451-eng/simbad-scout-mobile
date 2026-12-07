@@ -3,11 +3,12 @@ import { ActivityIndicator, BackHandler, Linking, Pressable, Text, View } from "
 import { WebView, type WebViewNavigation } from "react-native-webview";
 import { api } from "./api";
 import { AUTH_WEB_URL } from "./google";
-import type { Dict } from "./i18n";
+import type { Dict, Locale } from "./i18n";
 import { webLinkAction, webSessionEnded } from "./web-links";
 import { DeviceReader, type DeviceReaderHandle } from "./DeviceReader";
 import { CAPABILITY_SCRIPT, acceptable, failure, parseReadRequest, replyScript, type PageReply } from "./device-reader";
 import { C } from "./ui";
+import { ProductBrowser, parseProductBrowser, type BrowserRequest } from "./ProductBrowser";
 import { createVideoShare, VIDEO_SHARE_CAPABILITY } from "./video-share";
 import * as Notifications from "expo-notifications";
 import { registerPushDevice } from "./push";
@@ -21,8 +22,9 @@ const LAST_NOTIFICATION = "simbad.last_notification";
 /** The signed-in app is the website itself (owner, 28 Nov: "web and app must be the same version"). The native part
  *  only signs in (email or Google via the system browser) and hands the session to the WebView once.
  *  Links to other sites open in the phone's browser; signing out returns to the native sign-in screen. */
-export function WebShell({ onSignedOut, t }: { onSignedOut: () => void; t: Dict }) {
+export function WebShell({ onSignedOut, t, locale }: { onSignedOut: () => void; t: Dict; locale: Locale }) {
   const ref = useRef<WebView>(null);
+  const [browser, setBrowser] = useState<BrowserRequest | null>(null);
   // "offline" (no network) and "busy" (server error) get different plain sentences (audit 28 Nov).
   const [failed, setFailed] = useState<false | "offline" | "busy">(false);
   // One-time, 2-minute code from the API (issue #147): the session token never travels in a URL or a form.
@@ -60,6 +62,8 @@ export function WebShell({ onSignedOut, t }: { onSignedOut: () => void; t: Dict 
       }
       return;
     }
+    const product = parseProductBrowser(event.nativeEvent.data, event.nativeEvent.url || pageUrl.current, AUTH_WEB_URL);
+    if (product) { setBrowser(product); return; }
     const request = parseReadRequest(event.nativeEvent.data);
     if (!request) return;
     const from = event.nativeEvent.url || pageUrl.current;
@@ -145,9 +149,13 @@ export function WebShell({ onSignedOut, t }: { onSignedOut: () => void; t: Dict 
 
   return <View style={{ flex: 1, backgroundColor: C.bg }}>
     <DeviceReader ref={reader} onReply={sendReply} />
+    {browser && <ProductBrowser request={browser} app={AUTH_WEB_URL} close={() => setBrowser(null)} deliver={raw => {
+      setBrowser(null);
+      ref.current?.injectJavaScript(`window.location.hash = ${JSON.stringify(encodeURIComponent(raw))}; true;`);
+    }} />}
     <WebView ref={ref} style={{ flex: 1, backgroundColor: C.bg }}
     injectedJavaScriptBeforeContentLoaded={CAPABILITY_SCRIPT + NAV_SCRIPT + VIDEO_SHARE_CAPABILITY} onMessage={onWebMessage}
-    source={{ uri: `${AUTH_WEB_URL}/auth/mobile/session?code=${encodeURIComponent(code)}`, headers: { "X-Simbad-App-Handoff": "1" } }}
+    source={{ uri: `${AUTH_WEB_URL}/auth/mobile/session?code=${encodeURIComponent(code)}&lang=${locale}`, headers: { "X-Simbad-App-Handoff": "1" } }}
     onShouldStartLoadWithRequest={onRequest}
     onNavigationStateChange={onNavState}
     onLoadEnd={e => {
