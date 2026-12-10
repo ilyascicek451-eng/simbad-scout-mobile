@@ -12,7 +12,7 @@ import { loadLocale, saveLocale } from "./src/prefs";
 import type { Me, Org } from "./src/types";
 import { Alert, C, IS_LIGHT, Loading, N, P } from "./src/ui";
 import { AssistantScreen } from "./src/screens/Assistant";
-import { AuthScreen } from "./src/screens/Auth";
+import { AUTH_BG, AuthScreen } from "./src/screens/Auth";
 import { ServerScreen } from "./src/screens/Server";
 import { SecurityScreen } from "./src/screens/Security";
 import { NotificationsScreen } from "./src/screens/Notifications";
@@ -167,6 +167,8 @@ function Root() {
   }
 
   const signedIn = !!me && !!org && !!API.url;
+  // The sign-in screen is always navy, like the website's sign-in page
+  const onAuth = !checking && !!API.url && !signedIn;
   // Signed in: the app shows the website itself, so both are always the same version (owner, 28 Nov).
   if (signedIn && webToken && serverIsBuiltIn()) return (
     <View style={{ flex: 1, backgroundColor: C.bg, paddingTop: insets.top, paddingBottom: insets.bottom, paddingLeft: insets.left, paddingRight: insets.right }}>
@@ -178,8 +180,8 @@ function Root() {
     : k === "research" ? (locale === "tr" ? "Ürün araştır (ayrıntılı)" : "Product research (detailed)") : t[k as keyof typeof t] ?? k;
   const section = (tabs as Record<string, readonly [string, string]>)[route.screen]?.[1] ?? moreName(route.screen);
   return (
-    <View style={{ flex: 1, backgroundColor: signedIn ? C.bg : N.bg, paddingTop: insets.top, paddingLeft: insets.left, paddingRight: insets.right }}>
-      <StatusBar style={IS_LIGHT ? "dark" : "light"} />
+    <View style={{ flex: 1, backgroundColor: signedIn ? C.bg : onAuth ? AUTH_BG : N.bg, paddingTop: insets.top, paddingLeft: insets.left, paddingRight: insets.right }}>
+      <StatusBar style={onAuth ? "light" : IS_LIGHT ? "dark" : "light"} />
       {signedIn ? (
         <View>
           <BrandHeader appName={t.appName} section={String(section)}

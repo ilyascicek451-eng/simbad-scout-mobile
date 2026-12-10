@@ -9,6 +9,7 @@ import { DeviceReader, type DeviceReaderHandle } from "./DeviceReader";
 import { CAPABILITY_SCRIPT, acceptable, failure, parseReadRequest, replyScript, type PageReply } from "./device-reader";
 import { C } from "./ui";
 import { ProductBrowser, parseProductBrowser, type BrowserRequest } from "./ProductBrowser";
+import { isProfileCameraPage, PROFILE_CAMERA_CAPABILITY, takeProfilePhoto } from "./profile-camera";
 import { createVideoShare, VIDEO_SHARE_CAPABILITY } from "./video-share";
 import * as Notifications from "expo-notifications";
 import { registerPushDevice } from "./push";
@@ -48,7 +49,22 @@ export function WebShell({ onSignedOut, t, locale }: { onSignedOut: () => void; 
     ref.current?.injectJavaScript(`window.dispatchEvent(new CustomEvent("scout-video-share", { detail: ${detail} })); true;`);
   }));
   useEffect(() => () => videoShare.reset(), [videoShare]);
+  const cameraBusy = useRef(false);
   const onWebMessage = useCallback((event: { nativeEvent: { data: string; url?: string } }) => {
+    const camera = /^scout[.]profileCamera:([0-9a-f-]{36})$/.exec(event.nativeEvent.data);
+    if (camera) {
+      const from = event.nativeEvent.url || pageUrl.current;
+      if (cameraBusy.current || !isProfileCameraPage(from, AUTH_WEB_URL)) return;
+      cameraBusy.current = true;
+      void takeProfilePhoto().then(result => {
+        const detail = JSON.stringify({ id: camera[1], ...result });
+        ref.current?.injectJavaScript(`if (location.origin === ${JSON.stringify(new URL(AUTH_WEB_URL).origin)}
+          && location.pathname === "/profile/account") {
+          window.dispatchEvent(new CustomEvent("scout-profile-camera", { detail: ${detail} }));
+        } true;`);
+      }).finally(() => { cameraBusy.current = false; });
+      return;
+    }
     if (event.nativeEvent.data.startsWith('{"type":"scout.videoShare",')) {
       void videoShare.receive(event.nativeEvent.data, event.nativeEvent.url || pageUrl.current, AUTH_WEB_URL);
       return;
@@ -154,7 +170,7 @@ export function WebShell({ onSignedOut, t, locale }: { onSignedOut: () => void; 
       ref.current?.injectJavaScript(`window.location.hash = ${JSON.stringify(encodeURIComponent(raw))}; true;`);
     }} />}
     <WebView ref={ref} style={{ flex: 1, backgroundColor: C.bg }}
-    injectedJavaScriptBeforeContentLoaded={CAPABILITY_SCRIPT + NAV_SCRIPT + VIDEO_SHARE_CAPABILITY} onMessage={onWebMessage}
+    injectedJavaScriptBeforeContentLoaded={CAPABILITY_SCRIPT + NAV_SCRIPT + VIDEO_SHARE_CAPABILITY + PROFILE_CAMERA_CAPABILITY} onMessage={onWebMessage}
     source={{ uri: `${AUTH_WEB_URL}/auth/mobile/session?code=${encodeURIComponent(code)}&lang=${locale}`, headers: { "X-Simbad-App-Handoff": "1" } }}
     onShouldStartLoadWithRequest={onRequest}
     onNavigationStateChange={onNavState}

@@ -3,14 +3,14 @@
     "name": "SİMBAD SCOUT",
     "slug": "simbad-scout",
     "scheme": "simbadscout",
-    "version": "0.9.9",
+    "version": "0.9.10",
     "orientation": "default",
     "userInterfaceStyle": "automatic",
     "backgroundColor": "#0A1633",
     "android": {
       "package": "com.simbadscout",
       "googleServicesFile": "./google-services.json",
-      "versionCode": 326,
+      "versionCode": 327,
       "allowBackup": false,
       "blockedPermissions": [
         "android.permission.RECORD_AUDIO",
@@ -29,7 +29,7 @@
         "expo-image-picker",
         {
           "photosPermission": "Ürün Bul, seçtiğiniz fotoğraftaki ürünü bulmak için galerinize erişir. Fotoğraf saklanmaz.",
-          "cameraPermission": "Ürün Bul, çektiğiniz fotoğraftaki ürünü bulmak için kamerayı kullanır. Fotoğraf saklanmaz.",
+          "cameraPermission": "SIMBAD Scout, profil fotoğrafı çekmek ve fotoğrafla ürün aramak için kamerayı kullanır.",
           "microphonePermission": false
         }
       ],

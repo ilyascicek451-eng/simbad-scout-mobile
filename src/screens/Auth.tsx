@@ -1,14 +1,37 @@
 import React, { useEffect, useState } from "react";
-import { Image, Pressable, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Image, Pressable, Text, TextInput, View } from "react-native";
 import { api, saveToken } from "../api";
 import { LANGUAGE_NAMES, LOCALES, type Dict, type Locale } from "../i18n";
-import { N, NButton, Notice, SelectField, Sheet, n } from "../ui";
+import { Notice, Sheet } from "../ui";
 import { FeedbackModal } from "./Feedback";
-import { googleSignIn } from "../google";
+import { AUTH_WEB_URL, googleSignIn } from "../google";
 import { friendlyError } from "../errors";
 
+// Same look as the website's sign-in page (apps/web/app/globals.css): always navy, whatever the phone theme.
+export const AUTH_BG = "#10294A";
+const A = { ink: "#FFFFFF", muted: "#A9C1E0", line: "#2C4F7A", field: "#17365C", gold: "#FFC93C", onGold: "#0F2A4A",
+  logo: "#FFD60A", logoInk: "#0B2140" };
+
+/** Every button on this screen: filled gold pill, navy text, as wide as its text, no frame, at least 44 high. */
+function Pill({ title, onPress, disabled, busy, google, size = 14 }: {
+  title: string; onPress: () => void; disabled?: boolean; busy?: boolean; google?: boolean; size?: number;
+}) {
+  const off = !!disabled || !!busy;
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={title} accessibilityState={{ disabled: off, busy: !!busy }}
+      disabled={off} onPress={onPress}
+      style={({ pressed }) => ({ alignSelf: "center", maxWidth: "100%", minHeight: 44, borderRadius: 999, paddingHorizontal: google ? 18 : 16,
+        paddingVertical: 6, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: google ? 12 : 8,
+        backgroundColor: A.gold, opacity: off ? 0.5 : pressed ? 0.8 : 1 })}>
+      {google ? <Image source={require("../../assets/google-g.png")} accessible={false} style={{ width: 20, height: 20 }} /> : null}
+      {busy ? <ActivityIndicator size="small" color={A.onGold} /> : null}
+      <Text style={{ color: A.onGold, fontSize: size, fontWeight: google ? "600" : "500", flexShrink: 1, textAlign: "center" }}>{title}</Text>
+    </Pressable>
+  );
+}
+
 /** Giriş, kayıt ve şifre sıfırlama. Doğrulama kodu alanı yalnız hesapta iki adımlı doğrulama açıksa (sunucu söyleyince)
- *  çıkar; e-posta ve şifre o sırada silinmez. "Şifremi unuttum" uygulamanın içinde bağlantı ister. */
+ *  çıkar; e-posta ve şifre o sırada silinmez. "Parolamı unuttum" uygulamanın içinde bağlantı ister. */
 export function AuthScreen({ t, locale, onLocale, onSignedIn }: { t: Dict; locale: Locale; onLocale: (l: Locale) => void; onSignedIn: () => void }) {
   const [langOpen, setLangOpen] = useState(false);
   const [feedbackOpen, setFeedbackOpen] = useState(false);
@@ -63,61 +86,88 @@ export function AuthScreen({ t, locale, onLocale, onSignedIn }: { t: Dict; local
 
   const input = (label: string, value: string, onChange: (v: string) => void, opts: { secure?: boolean; email?: boolean; code?: boolean; autoComplete?: "email" | "password" | "new-password" | "sms-otp" | "off" } = {}) => (
     <View style={{ gap: 8 }}>
-      <Text style={n.label}>{label}</Text>
-      <View style={[n.field, { flexDirection: "row", alignItems: "center", paddingRight: opts.secure ? 2 : 12 }]}>
+      <Text style={{ color: A.ink, fontSize: 14, fontWeight: "500" }}>{label}</Text>
+      <View style={{ height: 44, borderRadius: 10, borderWidth: 1, borderColor: A.line, backgroundColor: A.field, flexDirection: "row",
+        alignItems: "center", paddingLeft: 12, paddingRight: opts.secure ? 0 : 12 }}>
         <TextInput accessibilityLabel={label} value={value} onChangeText={onChange} secureTextEntry={opts.secure && !showPw}
           keyboardType={opts.email ? "email-address" : opts.code ? "number-pad" : "default"} autoCapitalize="none" autoCorrect={false}
-          autoComplete={opts.autoComplete} textContentType={opts.code ? "oneTimeCode" : undefined} style={{ flex: 1, minHeight: 46, color: N.ink, fontSize: 16 }} placeholderTextColor={N.muted}
+          autoComplete={opts.autoComplete} textContentType={opts.code ? "oneTimeCode" : undefined}
+          style={{ flex: 1, height: 42, paddingVertical: 0, color: A.ink, fontSize: 15 }} placeholderTextColor={A.muted} selectionColor={A.gold}
           onSubmitEditing={() => { if (canSubmit) void submit(); }} />
         {opts.secure ? <Pressable accessibilityRole="button" accessibilityLabel={showPw ? t.hidePw : t.showPw} onPress={() => setShowPw(v => !v)}
-          style={({ pressed }) => ({ width: 44, height: 44, borderRadius: 10, alignItems: "center", justifyContent: "center",
-            backgroundColor: pressed ? N.tint : "transparent" })}>
+          style={({ pressed }) => ({ width: 44, height: 42, borderRadius: 9, alignItems: "center", justifyContent: "center",
+            backgroundColor: pressed ? A.line : "transparent" })}>
           <Image source={showPw ? require("../../assets/eye-off.png") : require("../../assets/eye.png")} accessible={false}
-            style={{ width: 24, height: 24, tintColor: N.muted }} /></Pressable> : null}
+            style={{ width: 20, height: 20, tintColor: A.muted }} /></Pressable> : null}
       </View>
     </View>);
   const canSubmit = !busy && email.includes("@") && (mode === "forgot" || (password.length > 0 && !(mode === "login" && needCode && otp.trim().length < 6)));
+  const hint = { color: A.muted, fontSize: 13, lineHeight: 18 } as const;
+  const openWeb = (path: string) => { void import("expo-web-browser").then(x => x.openBrowserAsync(`${AUTH_WEB_URL}${path}`)); };
+  const legal: [string, string][] = [[t.privacyPolicy, "/privacy"], [t.termsOfService, "/terms"], [t.accountDeletionInfo, "/account-deletion"]];
 
   return (
-    <View style={{ gap: 24 }}>
-      <View style={{ alignItems: "center", gap: 8, paddingTop: 8 }}>
-        <Image source={require("../../assets/icon.png")} accessible={false} style={{ width: 72, height: 72, borderRadius: 16 }} />
-        <Text accessibilityRole="header" style={{ color: N.ink, fontSize: 24, fontWeight: "700" }}>{t.appName}</Text>
-        <Text style={{ color: N.muted, fontSize: 15, textAlign: "center" }}>{t.tagline}</Text>
+    <View style={{ paddingHorizontal: 6, paddingTop: 16 }}>
+      <View style={{ alignItems: "center", gap: 10 }}>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+          <View accessible={false} style={{ width: 32, height: 32, borderRadius: 8, backgroundColor: A.logo, alignItems: "center", justifyContent: "center" }}>
+            <View style={{ width: 30, height: 30, borderRadius: 7, borderWidth: 2, borderColor: A.logoInk, backgroundColor: A.logo,
+              alignItems: "center", justifyContent: "center" }}>
+              <Text style={{ color: A.logoInk, fontSize: 19, lineHeight: 22, fontWeight: "800", includeFontPadding: false }}>S</Text>
+            </View>
+          </View>
+          <Text accessibilityRole="header" style={{ color: A.ink, fontSize: 16, fontWeight: "500" }}>{t.appName}</Text>
+        </View>
+        <Text style={{ color: A.muted, fontSize: 13, textAlign: "center" }}>{t.tagline}</Text>
       </View>
-      {mode === "forgot" ? <View style={n.card}>
-        <Text accessibilityRole="header" style={n.title}>{t.forgotTitle}</Text>
-        <Text style={n.hint}>{t.forgotIntro}</Text>
+      {mode === "forgot" ? <View style={{ paddingHorizontal: 23, marginTop: 50, gap: 14 }}>
+        <Text accessibilityRole="header" style={{ color: A.ink, fontSize: 16, fontWeight: "600", textAlign: "center" }}>{t.forgotTitle}</Text>
+        <Text style={[hint, { textAlign: "center" }]}>{t.forgotIntro}</Text>
         {input(t.email, email, setEmail, { email: true, autoComplete: "email" })}
-        <NButton title={t.sendLink} onPress={() => void submit()} disabled={!canSubmit} busy={busy} />
+        <Pill title={t.sendLink} size={15} onPress={() => void submit()} disabled={!canSubmit} busy={busy} />
         {message ? <Notice text={message.text} ok={message.ok} /> : null}
-        <NButton variant="secondary" title={t.backToLogin} onPress={() => go("login")} />
-      </View> : <View style={n.card}>
-        <Text accessibilityRole="header" style={n.title}>{mode === "login" ? t.login : t.register}</Text>
-        {googleAvailable ? <>
-          <NButton variant="google" title={t.googleContinue} onPress={() => void google()} disabled={busy} />
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-            <View style={{ flex: 1, height: 1, backgroundColor: N.line }} />
-            <Text style={n.hint}>{t.orEmail}</Text>
-            <View style={{ flex: 1, height: 1, backgroundColor: N.line }} />
-          </View></> : null}
+        <View style={{ height: 1, backgroundColor: A.line }} />
+        <Pill title={t.backToLogin} onPress={() => go("login")} />
+      </View> : <View style={{ paddingHorizontal: 23, marginTop: 50, gap: 14 }}>
+        {googleAvailable ? <Pill google title={t.googleContinue} size={15} onPress={() => void google()} disabled={busy} /> : null}
         {input(t.email, email, setEmail, { email: true, autoComplete: "email" })}
         {input(t.password, password, setPassword, { secure: true, autoComplete: mode === "login" ? "password" : "new-password" })}
-        {mode === "register" ? <Text style={n.hint}>{t.passwordRules}</Text> : null}
+        {mode === "register" ? <Text style={hint}>{t.passwordRules}</Text> : null}
         {mode === "login" && needCode ? <>
           {input(t.otpLabel, otp, setOtp, { code: true, autoComplete: "sms-otp" })}
-          <Text style={n.hint}>{t.otpHint.replace(/\[\[([^|\]]+)\|[^\]]+\]\]/g, "$1")}</Text></> : null}
+          <Text style={hint}>{t.otpHint.replace(/\[\[([^|\]]+)\|[^\]]+\]\]/g, "$1")}</Text></> : null}
         {mode === "register" ? input(t.organization, org, setOrg) : null}
-        <NButton title={mode === "login" ? t.login : t.register} onPress={() => void submit()} disabled={!canSubmit} busy={busy} />
+        <Pill title={mode === "login" ? t.login : t.register} size={15} onPress={() => void submit()} disabled={!canSubmit} busy={busy} />
         {message ? <Notice text={message.text} ok={message.ok} /> : null}
-        {mode === "login" ? <NButton variant="secondary" title={t.forgot} onPress={() => go("forgot")} /> : null}
-        <View style={{ gap: 8, borderTopWidth: 1, borderColor: N.line, paddingTop: 16 }}>
-          <Text style={[n.hint, { textAlign: "center" }]}>{mode === "login" ? t.noAccountShort : t.haveAccountShort}</Text>
-          <NButton variant="secondary" title={mode === "login" ? t.register : t.login} onPress={() => go(mode === "login" ? "register" : "login")} />
-        </View>
+        <View style={{ height: 1, backgroundColor: A.line }} />
+        {mode === "login" ? <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: 8 }}>
+          <Pill title={t.forgot} onPress={() => go("forgot")} />
+          <Pill title={t.register} onPress={() => go("register")} />
+        </View> : <View style={{ gap: 8 }}>
+          <Text style={[hint, { textAlign: "center" }]}>{t.haveAccountShort}</Text>
+          <Pill title={t.login} onPress={() => go("login")} />
+        </View>}
       </View>}
-      <SelectField label={t.language} value={LANGUAGE_NAMES[locale]} onPress={() => setLangOpen(true)} />
-      <NButton variant="secondary" title={t.fb_open} onPress={() => setFeedbackOpen(true)} />
+      <View style={{ gap: 6, marginTop: 44 }}>
+        <Text style={{ color: A.ink, fontSize: 14, fontWeight: "600" }}>{t.language}</Text>
+        <Pressable accessibilityRole="button" accessibilityLabel={`${t.language}: ${LANGUAGE_NAMES[locale]}`} onPress={() => setLangOpen(true)}
+          style={({ pressed }) => ({ height: 44, flexDirection: "row", alignItems: "center", justifyContent: "space-between",
+            paddingHorizontal: 12, opacity: pressed ? 0.7 : 1 })}>
+          <Text numberOfLines={1} style={{ color: A.gold, fontSize: 16, flexShrink: 1 }}>{LANGUAGE_NAMES[locale]}</Text>
+          <View accessible={false} style={{ width: 9, height: 9, borderRightWidth: 2.5, borderBottomWidth: 2.5, borderColor: A.gold,
+            transform: [{ rotate: "45deg" }], marginBottom: 4, marginRight: 4 }} />
+        </Pressable>
+      </View>
+      <View style={{ marginTop: 26 }}><Pill title={t.fb_open} onPress={() => setFeedbackOpen(true)} /></View>
+      <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "center", alignItems: "center" }}>
+        {legal.map(([name, path], i) => <React.Fragment key={path}>
+          {i ? <Text accessible={false} style={{ color: A.muted, fontSize: 13, fontWeight: "600" }}> · </Text> : null}
+          <Pressable accessibilityRole="link" accessibilityLabel={name} onPress={() => openWeb(path)}
+            style={({ pressed }) => ({ minHeight: 44, justifyContent: "center", opacity: pressed ? 0.7 : 1 })}>
+            <Text style={{ color: A.gold, fontSize: 13, fontWeight: "600" }}>{name}</Text>
+          </Pressable>
+        </React.Fragment>)}
+      </View>
       <Sheet visible={langOpen} title={t.langPick} options={LOCALES.map(l => ({ value: l, label: LANGUAGE_NAMES[l] }))} selected={locale}
         closeLabel={t.fb_close} onSelect={l => { onLocale(l); setLangOpen(false); }} onClose={() => setLangOpen(false)} />
       <FeedbackModal t={t} locale={locale} visible={feedbackOpen} onClose={() => setFeedbackOpen(false)} signedIn={false} />

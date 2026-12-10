@@ -53,6 +53,7 @@ export const it: Partial<Dict> = {
   reasons: "Motivi",
   scoreNow: "Valuta ora",
   devBuild: "Versione beta: il tuo feedback ci aiuta a migliorare.",
+  privacyPolicy: "Informativa sulla privacy", termsOfService: "Termini di servizio", accountDeletionInfo: "Eliminazione dell’account",
   deleteAccount: "Elimina definitivamente il mio account",
   assistant: "Assistente",
   asIntro: "L’assistente risponde solo con i tuoi dati salvati, agisce con i tuoi permessi e non presenta mai come finito un lavoro incompleto.",
